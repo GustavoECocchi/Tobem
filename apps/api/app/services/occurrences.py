@@ -117,14 +117,25 @@ def materialize(session: Session, now: datetime) -> int:
 
 
 def escalate_overdue(session: Session, now: datetime) -> int:
-    """Worker, etapa 2: prazo vencido e ainda pendente => 'no_answer' + alerta."""
+    """Worker, etapa 2: prazo vencido e ainda pendente => 'no_answer' + alerta.
+
+    Rede de segurança: se a agenda da ocorrência não vale mais na `local_date` dela (versão
+    encerrada, dado antigo, bug futuro), a ocorrência é cancelada sem alerta e não conta como
+    escalada. Nenhum caminho pode gerar "não respondeu" para uma versão que já não valia.
+    """
     overdue = session.exec(
         select(Occurrence)
         .where(Occurrence.status == "pending", Occurrence.deadline_at < now)
         .with_for_update(skip_locked=True)
         .limit(200)
     ).all()
+    escalated = 0
     for occ in overdue:
+        schedule = session.get(Schedule, occ.schedule_id)
+        if schedule is None or not schedule_applies(schedule, occ.local_date):
+            occ.status = "cancelled"
+            session.add(occ)
+            continue
         elder = session.get(Elder, occ.elder_id)
         device = session.exec(
             select(Device).where(Device.elder_id == occ.elder_id, Device.revoked_at == None)  # noqa: E711
@@ -143,8 +154,9 @@ def escalate_overdue(session: Session, now: datetime) -> int:
                 "battery_pct": (device.last_health or {}).get("battery_pct") if device else None,
             },
         )
+        escalated += 1
     session.flush()
-    return len(overdue)
+    return escalated
 
 
 def apply_answer(

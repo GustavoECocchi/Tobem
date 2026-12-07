@@ -167,6 +167,35 @@ def test_cancelled_pause_does_not_reopen_orphan_of_old_version(client, engine):
     assert _no_answer_alerts(engine) == []
 
 
+def test_worker_cancels_overdue_pending_of_an_ended_version_without_alert(client, engine):
+    """Rede de segurança: dado órfão (ocorrência pendente de versão já encerrada naquela data) não vira no_answer."""
+    w = World(client, "09:00")
+    w.pair()
+    with Session(engine) as s:
+        sched = s.get(Schedule, uuid.UUID(w.schedule_id))
+        sched.valid_until = date(2026, 12, 3)  # a versão acabou antes de 04/12
+        s.add(sched)
+        s.add(
+            Occurrence(
+                schedule_id=sched.id,
+                elder_id=sched.elder_id,
+                local_date=date(2026, 12, 4),
+                due_at=at(12, 0),
+                deadline_at=at(12, 35),
+                status="pending",
+            )
+        )
+        s.commit()
+
+    clock.freeze(at(15, 0))
+    result = _worker(engine)
+
+    assert result["escalated"] == 0
+    assert [o.status for o in _occurrences(engine, "2026-12-04")] == ["cancelled"]
+    assert _no_answer_alerts(engine) == []
+    assert _worker(engine)["escalated"] == 0  # rodar de novo não muda nada
+
+
 # ---------------------------------------------------------------- item 2: duas trocas no mesmo dia
 
 
