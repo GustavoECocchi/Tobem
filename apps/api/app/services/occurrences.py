@@ -1,0 +1,363 @@
+"""Regras do check-in diário. O servidor é a fonte da verdade (docs/03 e docs/06)."""
+import uuid
+from datetime import date, datetime, timedelta
+from datetime import time as dtime
+
+from sqlalchemy.exc import IntegrityError  # noqa: F401  (re-exportado para as rotas)
+from sqlmodel import Session, select
+
+from app.core.errors import DomainError
+from app.models import Device, DeviceEvent, Elder, Occurrence, Pause, Reaction, Schedule
+from app.services import alerts
+from app.services.occurrence_time import compute_deadline, compute_due_at, local_date_of
+
+ANSWERS = {"ok": "answered_ok", "not_ok": "answered_not_ok"}
+ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
+
+
+def sun0(d: date) -> int:
+    """Dia da semana com domingo = 0 (igual ao banco)."""
+    return (d.weekday() + 1) % 7
+
+
+def schedule_applies(s: Schedule, d: date) -> bool:
+    if d < s.valid_from or (s.valid_until is not None and d > s.valid_until):
+        return False
+    return sun0(d) in s.days_of_week
+
+
+def active_schedules(session: Session, elder_id: uuid.UUID, on_date: date) -> list[Schedule]:
+    rows = session.exec(
+        select(Schedule).where(
+            Schedule.elder_id == elder_id,
+            Schedule.kind == "checkin",
+            Schedule.valid_from <= on_date,
+        )
+    ).all()
+    return [s for s in rows if s.valid_until is None or s.valid_until >= on_date]
+
+
+def current_or_next_schedule(session: Session, elder_id: uuid.UUID, on_date: date) -> Schedule | None:
+    """A agenda que vale hoje ou, se ainda não começou (criada depois do horário), a próxima."""
+    active = active_schedules(session, elder_id, on_date)
+    if active:
+        return active[0]
+    return session.exec(
+        select(Schedule)
+        .where(Schedule.elder_id == elder_id, Schedule.kind == "checkin", Schedule.valid_from > on_date)
+        .order_by(Schedule.valid_from)
+    ).first()
+
+
+def find_pause(session: Session, elder_id: uuid.UUID, instant: datetime) -> Pause | None:
+    return session.exec(
+        select(Pause).where(
+            Pause.elder_id == elder_id,
+            Pause.cancelled_at == None,  # noqa: E711
+            Pause.starts_at <= instant,
+            Pause.ends_at > instant,
+        )
+    ).first()
+
+
+def ensure_occurrence(
+    session: Session, elder: Elder, schedule: Schedule, local_date: date
+) -> tuple[Occurrence, bool]:
+    """Devolve a ocorrência do dia, criando se preciso. Idempotente."""
+    existing = session.exec(
+        select(Occurrence).where(Occurrence.schedule_id == schedule.id, Occurrence.local_date == local_date)
+    ).first()
+    if existing:
+        return existing, False
+    due = compute_due_at(local_date, schedule.local_time, elder.timezone)
+    occ = Occurrence(
+        schedule_id=schedule.id,
+        elder_id=elder.id,
+        local_date=local_date,
+        due_at=due,
+        deadline_at=compute_deadline(due, elder.server_grace_min),
+        status="skipped" if find_pause(session, elder.id, due) else "pending",
+    )
+    session.add(occ)
+    session.flush()
+    return occ, True
+
+
+def materialize(session: Session, now: datetime) -> int:
+    """Worker, etapa 1: cria as ocorrências de hoje e amanhã (hora local de cada idoso)."""
+    created = 0
+    elders = {e.id: e for e in session.exec(select(Elder)).all()}
+    schedules = session.exec(select(Schedule).where(Schedule.kind == "checkin")).all()
+    for s in schedules:
+        elder = elders.get(s.elder_id)
+        if elder is None:
+            continue
+        today = local_date_of(now, elder.timezone)
+        for d in (today, today + timedelta(days=1)):
+            if schedule_applies(s, d):
+                _, was_created = ensure_occurrence(session, elder, s, d)
+                created += int(was_created)
+    return created
+
+
+def escalate_overdue(session: Session, now: datetime) -> int:
+    """Worker, etapa 2: prazo vencido e ainda pendente => 'no_answer' + alerta."""
+    overdue = session.exec(
+        select(Occurrence)
+        .where(Occurrence.status == "pending", Occurrence.deadline_at < now)
+        .with_for_update(skip_locked=True)
+        .limit(200)
+    ).all()
+    for occ in overdue:
+        elder = session.get(Elder, occ.elder_id)
+        device = session.exec(
+            select(Device).where(Device.elder_id == occ.elder_id, Device.revoked_at == None)  # noqa: E711
+        ).first()
+        occ.status = "no_answer"
+        occ.escalated_at = now
+        session.add(occ)
+        alerts.create_alerts(
+            session,
+            elder,
+            "no_answer",
+            now,
+            occurrence_id=occ.id,
+            payload={
+                "last_seen_local": alerts.local_hhmm(device.last_seen_at if device else None, elder.timezone),
+                "battery_pct": (device.last_health or {}).get("battery_pct") if device else None,
+            },
+        )
+    session.flush()
+    return len(overdue)
+
+
+def apply_answer(
+    session: Session,
+    device: Device,
+    *,
+    client_event_id: uuid.UUID,
+    schedule_id: uuid.UUID,
+    local_date: date,
+    answer: str,
+    answered_at: datetime,
+    source: str,
+    attempt: int,
+    now: datetime,
+) -> dict:
+    """Aplica 👍/👎 vindo do celular. Idempotente por client_event_id."""
+    prior = session.exec(
+        select(DeviceEvent).where(
+            DeviceEvent.device_id == device.id, DeviceEvent.client_event_id == client_event_id
+        )
+    ).first()
+    if prior is not None and prior.occurrence_id is not None:
+        occ = session.get(Occurrence, prior.occurrence_id)
+        return _answer_result(session, device, occ, late=bool(prior.payload.get("late")))
+
+    schedule = session.get(Schedule, schedule_id)
+    if schedule is None or schedule.elder_id != device.elder_id:
+        raise DomainError("not_found", "Agenda não encontrada.", 404)
+    elder = session.get(Elder, device.elder_id)
+    if not schedule_applies(schedule, local_date):
+        raise DomainError("validation_error", "Esta agenda não vale para o dia informado.", 422)
+
+    occ, _ = ensure_occurrence(session, elder, schedule, local_date)
+    new_status = ANSWERS[answer]
+    late = False
+    applied = True
+
+    if occ.status == "pending":
+        _record_answer(occ, new_status, answered_at, now, source, attempt)
+    elif occ.status == "no_answer":
+        _record_answer(occ, new_status, answered_at, now, source, attempt)
+        occ.late_answer_at = now
+        late = True
+        alerts.create_alerts(session, elder, "late_answer", now, occurrence_id=occ.id)
+    else:
+        applied = False  # já respondida, em folga ou cancelada: só registra o evento
+
+    if applied and answer == "not_ok":
+        alerts.create_alerts(session, elder, "not_ok", now, occurrence_id=occ.id)
+
+    session.add(occ)
+    session.add(
+        DeviceEvent(
+            device_id=device.id,
+            occurrence_id=occ.id,
+            client_event_id=client_event_id,
+            type=f"answer_{answer}",
+            payload={"late": late, "applied": applied, "attempt": attempt, "source": source},
+            device_time=answered_at,
+            received_at=now,
+        )
+    )
+    session.flush()
+    return _answer_result(session, device, occ, late=late)
+
+
+def _record_answer(occ: Occurrence, status: str, answered_at, now, source: str, attempt: int) -> None:
+    occ.status = status
+    occ.answered_at = answered_at
+    occ.received_at = now
+    occ.answer_source = source
+    occ.device_attempts = max(occ.device_attempts, attempt)
+
+
+def _answer_result(session: Session, device: Device, occ: Occurrence, late: bool) -> dict:
+    reaction = latest_unseen_reaction(session, device.elder_id)
+    return {
+        "occurrence_id": occ.id,
+        "status": occ.status,
+        "late": late,
+        "latest_reaction": reaction,
+    }
+
+
+def latest_unseen_reaction(session: Session, elder_id: uuid.UUID) -> dict | None:
+    from app.models import Profile
+
+    reaction = session.exec(
+        select(Reaction)
+        .where(Reaction.elder_id == elder_id, Reaction.seen_at == None)  # noqa: E711
+        .order_by(Reaction.created_at.desc())
+    ).first()
+    if reaction is None:
+        return None
+    sender = session.get(Profile, reaction.from_user_id)
+    return {
+        "id": reaction.id,
+        "emoji": reaction.emoji,
+        "message": reaction.message,
+        "from": sender.display_name if sender else None,
+    }
+
+
+def replace_checkin_schedule(
+    session: Session,
+    elder: Elder,
+    *,
+    local_time: dtime,
+    days_of_week: list[int],
+    user_id: uuid.UUID,
+    now: datetime,
+) -> Schedule:
+    """Muda horário/dias SEM editar a agenda antiga: encerra e cria uma nova versão."""
+    today = local_date_of(now, elder.timezone)
+    old = next(iter(active_schedules(session, elder.id, today)), None)
+    new_due_today = compute_due_at(today, local_time, elder.timezone)
+
+    todays_old_occ = None
+    if old is not None:
+        todays_old_occ = session.exec(
+            select(Occurrence).where(Occurrence.schedule_id == old.id, Occurrence.local_date == today)
+        ).first()
+
+    # A mudança vale já hoje só se hoje ainda não foi respondido e o novo horário ainda não passou.
+    start_today = (
+        (todays_old_occ is None or todays_old_occ.status == "pending")
+        and new_due_today > now
+        and sun0(today) in days_of_week
+    )
+    valid_from = today if start_today else today + timedelta(days=1)
+
+    new = Schedule(
+        elder_id=elder.id,
+        kind="checkin",
+        title=old.title if old else "Bom dia",
+        local_time=local_time,
+        days_of_week=sorted(set(days_of_week)),
+        valid_from=valid_from,
+        created_by=user_id,
+        created_at=now,
+    )
+    session.add(new)
+    session.flush()
+
+    if old is not None:
+        if start_today:
+            old.valid_until = today - timedelta(days=1)
+            if todays_old_occ is not None and todays_old_occ.status == "pending":
+                todays_old_occ.status = "cancelled"
+                session.add(todays_old_occ)
+        else:
+            old.valid_until = today
+        old.superseded_by = new.id
+        session.add(old)
+    session.flush()
+    return new
+
+
+def create_pause(
+    session: Session,
+    elder: Elder,
+    *,
+    starts_at: datetime,
+    ends_at: datetime,
+    reason: str | None,
+    user_id: uuid.UUID | None = None,
+    device_id: uuid.UUID | None = None,
+) -> Pause:
+    pause = Pause(
+        elder_id=elder.id,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        reason=reason,
+        created_by_user=user_id,
+        created_by_device=device_id,
+    )
+    session.add(pause)
+    covered = session.exec(
+        select(Occurrence).where(
+            Occurrence.elder_id == elder.id,
+            Occurrence.status == "pending",
+            Occurrence.due_at >= starts_at,
+            Occurrence.due_at < ends_at,
+        )
+    ).all()
+    for occ in covered:
+        occ.status = "skipped"
+        session.add(occ)
+    session.flush()
+    return pause
+
+
+def cancel_pause(session: Session, pause: Pause, now: datetime) -> None:
+    pause.cancelled_at = now
+    session.add(pause)
+    reopened = session.exec(
+        select(Occurrence).where(
+            Occurrence.elder_id == pause.elder_id,
+            Occurrence.status == "skipped",
+            Occurrence.due_at >= pause.starts_at,
+            Occurrence.due_at < pause.ends_at,
+            Occurrence.deadline_at > now,
+        )
+    ).all()
+    for occ in reopened:
+        if find_pause(session, occ.elder_id, occ.due_at) is None:
+            occ.status = "pending"
+            session.add(occ)
+    session.flush()
+
+
+def today_state(session: Session, elder: Elder, now: datetime) -> dict:
+    today = local_date_of(now, elder.timezone)
+    schedules = active_schedules(session, elder.id, today)
+    applicable = [s for s in schedules if schedule_applies(s, today)]
+    if not applicable:
+        return {"local_date": today, "status": "not_scheduled"}
+    occ = session.exec(
+        select(Occurrence).where(Occurrence.schedule_id == applicable[0].id, Occurrence.local_date == today)
+    ).first()
+    if occ is None:
+        due = compute_due_at(today, applicable[0].local_time, elder.timezone)
+        return {"local_date": today, "status": "scheduled", "due_at": due}
+    return {
+        "local_date": today,
+        "status": occ.status,
+        "occurrence_id": occ.id,
+        "due_at": occ.due_at,
+        "answered_at": occ.answered_at,
+        "source": occ.answer_source,
+    }
+
