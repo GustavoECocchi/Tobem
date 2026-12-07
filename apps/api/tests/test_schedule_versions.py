@@ -123,6 +123,50 @@ def test_change_valid_tomorrow_cancels_tomorrows_orphan_occurrence(client, engin
     }
 
 
+def test_change_cancels_tomorrows_skipped_orphan_of_the_old_version(client, engine):
+    """A folga de amanhã deixou a ocorrência antiga 'skipped': a troca também a cancela."""
+    w = World(client, "09:00")
+    w.pair()
+    old_id = w.schedule_id
+    r = client.post(
+        f"/v1/family/elders/{w.elder_id}/pauses",
+        json={"starts_at": at(3, 0, day=5).isoformat(), "ends_at": at(3, 0, day=6).isoformat()},
+        headers=fam(w.ana),
+    )
+    assert r.status_code == 201, r.text
+    _worker(engine)  # 04/12 pending; 05/12 skipped (folga)
+    assert [o.status for o in _occurrences(engine, "2026-12-05") if str(o.schedule_id) == old_id] == ["skipped"]
+
+    w.answer("ok")  # hoje respondido: a troca vale a partir de amanhã
+    _change_time(client, w, "10:30")
+
+    assert [o.status for o in _occurrences(engine, "2026-12-05") if str(o.schedule_id) == old_id] == ["cancelled"]
+
+
+def test_cancelled_pause_does_not_reopen_orphan_of_old_version(client, engine):
+    w = World(client, "09:00")
+    w.pair()
+    r = client.post(
+        f"/v1/family/elders/{w.elder_id}/pauses",
+        json={"starts_at": at(3, 0, day=5).isoformat(), "ends_at": at(3, 0, day=6).isoformat()},
+        headers=fam(w.ana),
+    )  # folga em 05/12 inteiro
+    pause_id = r.json()["id"]
+    _worker(engine)  # 04/12 pending; 05/12 skipped (versão 09:00)
+    w.answer("ok")  # hoje respondido: a troca vale a partir de amanhã
+    new = _change_time(client, w, "10:30")
+    assert client.delete(f"/v1/family/elders/{w.elder_id}/pauses/{pause_id}", headers=fam(w.ana)).status_code == 204
+
+    clock.freeze(at(13, 31, day=5))
+    _worker(engine)  # materializa 05/12 da versão nova
+    r = w.answer("ok", schedule_id=new["id"], local_date="2026-12-05")
+    assert r.status_code == 200, r.text
+
+    clock.freeze(at(15, 0, day=5))
+    _worker(engine)
+    assert _no_answer_alerts(engine) == []
+
+
 # ---------------------------------------------------------------- item 2: duas trocas no mesmo dia
 
 

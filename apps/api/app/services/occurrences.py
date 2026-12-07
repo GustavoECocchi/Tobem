@@ -308,7 +308,7 @@ def replace_checkin_schedule(
         if old.valid_until is None or old.valid_until > last_valid_day:
             old.valid_until = last_valid_day
             session.add(old)
-            _cancel_pending_after(session, old)
+            _cancel_open_after(session, old)
     if latest is not None:
         latest.superseded_by = new.id
         session.add(latest)
@@ -316,18 +316,20 @@ def replace_checkin_schedule(
     return new
 
 
-def _cancel_pending_after(session: Session, schedule: Schedule) -> None:
-    """Ao encerrar uma versão, cancela as ocorrências pendentes dela que ficaram depois do fim.
+def _cancel_open_after(session: Session, schedule: Schedule) -> None:
+    """Ao encerrar uma versão, cancela as ocorrências em aberto dela que ficaram depois do fim.
 
-    O worker materializa hoje e amanhã; sem isto, a de amanhã da versão antiga continuaria
-    `pending`, o celular não tocaria para ela e o worker geraria um `no_answer` falso.
+    "Em aberto" é `pending` e também `skipped` (folga): o worker materializa hoje e amanhã; sem
+    isto, a de amanhã da versão antiga continuaria `pending` (o celular não tocaria para ela e o
+    worker geraria um `no_answer` falso) ou, em folga, voltaria a `pending` quando a família
+    cancelasse a folga (`cancel_pause`).
     """
     if schedule.valid_until is None:
         return
     orphans = session.exec(
         select(Occurrence).where(
             Occurrence.schedule_id == schedule.id,
-            Occurrence.status == "pending",
+            Occurrence.status.in_(("pending", "skipped")),
             Occurrence.local_date > schedule.valid_until,
         )
     ).all()
