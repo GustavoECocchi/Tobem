@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "description": "Lógica compartilhada entre o app e a API (espelhada em apps/api/app/services/occurrence_time.py)",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test occurrence-time.test.ts"
   }
 }
