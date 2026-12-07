@@ -172,7 +172,13 @@ def apply_answer(
     attempt: int,
     now: datetime,
 ) -> dict:
-    """Aplica 👍/👎 vindo do celular. Idempotente por client_event_id."""
+    """Aplica 👍/👎 vindo do celular. Idempotente por client_event_id.
+
+    D17: nenhuma resposta do idoso é recusada e nenhum 👎 se perde. Só a agenda de outro idoso dá 404.
+    A agenda pode já não valer no dia (a família trocou o horário enquanto o alarme tocava): a
+    ocorrência é criada se preciso e respondida na mesma transação. O pior estado vence: 👎 depois
+    de 👍 vira `answered_not_ok`; depois de `answered_not_ok` nada muda (a família já foi avisada).
+    """
     prior = session.exec(
         select(DeviceEvent).where(
             DeviceEvent.device_id == device.id, DeviceEvent.client_event_id == client_event_id
@@ -186,26 +192,20 @@ def apply_answer(
     if schedule is None or schedule.elder_id != device.elder_id:
         raise DomainError("not_found", "Agenda não encontrada.", 404)
     elder = session.get(Elder, device.elder_id)
-    if not schedule_applies(schedule, local_date):
-        raise DomainError("validation_error", "Esta agenda não vale para o dia informado.", 422)
 
     occ, _ = ensure_occurrence(session, elder, schedule, local_date)
-    new_status = ANSWERS[answer]
-    late = False
-    applied = True
+    previous = occ.status
+    late = previous == "no_answer"
+    # `answered_not_ok` é o estado final; 👍 sobre 👍 também não muda nada.
+    applied = not (previous == "answered_not_ok" or (previous == "answered_ok" and answer == "ok"))
 
-    if occ.status == "pending":
-        _record_answer(occ, new_status, answered_at, now, source, attempt)
-    elif occ.status == "no_answer":
-        _record_answer(occ, new_status, answered_at, now, source, attempt)
-        occ.late_answer_at = now
-        late = True
-        alerts.create_alerts(session, elder, "late_answer", now, occurrence_id=occ.id)
-    else:
-        applied = False  # já respondida, em folga ou cancelada: só registra o evento
-
-    if applied and answer == "not_ok":
-        alerts.create_alerts(session, elder, "not_ok", now, occurrence_id=occ.id)
+    if applied:
+        _record_answer(occ, ANSWERS[answer], answered_at, now, source, attempt)
+        if late:
+            occ.late_answer_at = now
+            alerts.create_alerts(session, elder, "late_answer", now, occurrence_id=occ.id)
+        if answer == "not_ok":
+            alerts.create_alerts(session, elder, "not_ok", now, occurrence_id=occ.id)
 
     session.add(occ)
     session.add(

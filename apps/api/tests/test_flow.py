@@ -58,12 +58,17 @@ def test_answer_before_worker_creates_occurrence(client, engine):
         assert len(s.exec(select(Occurrence)).all()) == 1
 
 
-def test_second_answer_with_new_event_is_ignored(client):
+def test_second_ok_with_new_event_changes_nothing_but_is_recorded(client, engine):
+    # D17: só o 👎 muda uma ocorrência já respondida (ver tests/test_answer_rules.py).
     w = World(client)
     w.pair()
     w.answer("ok")
-    r = w.answer("not_ok")  # já respondida: não vira 👎
+    second = uuid.uuid4()
+    r = w.answer("ok", event_id=second)
     assert r.json()["status"] == "answered_ok"
+    with Session(engine) as s:
+        (event,) = s.exec(select(DeviceEvent).where(DeviceEvent.client_event_id == second)).all()
+        assert event.payload["applied"] is False
 
 
 def test_no_answer_escalates_once_then_late_answer(client, engine):
