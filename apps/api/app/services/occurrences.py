@@ -283,8 +283,29 @@ def replace_checkin_schedule(
             old.valid_until = today
         old.superseded_by = new.id
         session.add(old)
+        _cancel_pending_after(session, old)
     session.flush()
     return new
+
+
+def _cancel_pending_after(session: Session, schedule: Schedule) -> None:
+    """Ao encerrar uma versão, cancela as ocorrências pendentes dela que ficaram depois do fim.
+
+    O worker materializa hoje e amanhã; sem isto, a de amanhã da versão antiga continuaria
+    `pending`, o celular não tocaria para ela e o worker geraria um `no_answer` falso.
+    """
+    if schedule.valid_until is None:
+        return
+    orphans = session.exec(
+        select(Occurrence).where(
+            Occurrence.schedule_id == schedule.id,
+            Occurrence.status == "pending",
+            Occurrence.local_date > schedule.valid_until,
+        )
+    ).all()
+    for occ in orphans:
+        occ.status = "cancelled"
+        session.add(occ)
 
 
 def create_pause(
