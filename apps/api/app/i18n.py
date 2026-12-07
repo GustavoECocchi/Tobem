@@ -16,4 +16,6 @@ PUSH = {
         "Faz mais de {hours} horas que o celular não dá sinal.",
     ),
     "acknowledged": ("{who} está cuidando disso", "Sobre o bom dia de {name}."),
+    "ok": ("{name} deu bom dia 👍", "Às {answered}."),
+    "device_ready": ("O celular de {name} está pronto ✅", "O bom dia começa no próximo horário."),
 }

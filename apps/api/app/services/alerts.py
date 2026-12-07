@@ -14,7 +14,11 @@ from app.models import Alert, Elder, ElderMember, Profile
 
 log = logging.getLogger("tobem.alerts")
 MAX_ATTEMPTS = 5
+# Alertas: o familiar precisa agir (canal "alertas" do Android, prioridade alta). Todos os outros
+# tipos são avisos (canal "avisos", prioridade normal): dá para silenciá-los sem perder os alertas.
 HIGH_PRIORITY = {"not_ok", "no_answer", "device_silent", "permission_lost"}
+CHANNEL_ALERTS = "alertas"
+CHANNEL_NOTICES = "avisos"
 
 
 class PushSender(Protocol):
@@ -28,20 +32,25 @@ class LogPushSender:
         log.info("PUSH (simulado) -> %s | %s | %s | %s", token, title, body, data)
 
 
+def build_expo_message(token: str, title: str, body: str, data: dict, urgent: bool) -> dict:
+    """Monta a mensagem do Expo Push. `urgent` (tipo em HIGH_PRIORITY) decide canal e prioridade."""
+    return {
+        "to": token,
+        "title": title,
+        "body": body,
+        "data": data,
+        "sound": "default",
+        "priority": "high" if urgent else "default",
+        "channelId": CHANNEL_ALERTS if urgent else CHANNEL_NOTICES,
+    }
+
+
 class ExpoPushSender:
     def __init__(self, url: str | None = None):
         self.url = url or get_settings().expo_push_url
 
     def send(self, token, title, body, data, urgent):
-        message = {
-            "to": token,
-            "title": title,
-            "body": body,
-            "data": data,
-            "sound": "default",
-            "priority": "high" if urgent else "default",
-            "channelId": "alertas",
-        }
+        message = build_expo_message(token, title, body, data, urgent)
         resp = httpx.post(self.url, json=message, timeout=10)
         resp.raise_for_status()
         result = resp.json().get("data", {})
@@ -106,6 +115,7 @@ def render_push(alert: Alert) -> tuple[str, str]:
         "battery": f"{p['battery_pct']}%" if p.get("battery_pct") is not None else "desconhecida",
         "hours": p.get("hours", get_settings().device_silent_hours),
         "who": p.get("who", "Alguém da família"),
+        "answered": p.get("answered_local") or "horário não informado",
     }
     return title_tpl.format(**values), body_tpl.format(**values)
 
