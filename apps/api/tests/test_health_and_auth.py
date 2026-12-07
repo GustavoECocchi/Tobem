@@ -90,7 +90,7 @@ def test_alert_without_push_token_is_kept_for_retry(client, engine):
     sender = FakeSender()
     with Session(engine) as s:
         run_once(s, sender)
-        alert = s.exec(select(Alert)).first()
+        alert = s.exec(select(Alert).where(Alert.type == "not_ok")).one()
         assert alert.sent_at is None and alert.last_error == "sem_push_token"
 
 
@@ -101,7 +101,7 @@ def test_push_failure_retries_with_backoff(client, engine):
     broken = FakeSender(fail=True)
     with Session(engine) as s:
         run_once(s, broken)
-        alert = s.exec(select(Alert)).first()
+        alert = s.exec(select(Alert).where(Alert.type == "not_ok")).one()
         assert alert.sent_at is None and alert.attempts == 1 and "rede" in alert.last_error
 
     good = FakeSender()
@@ -111,7 +111,7 @@ def test_push_failure_retries_with_backoff(client, engine):
     clock.freeze(clock.utcnow() + __import__("datetime").timedelta(minutes=2))
     with Session(engine) as s:
         run_once(s, good)
-        assert len(good.sent) == 1
+        assert len([m for m in good.sent if m["data"]["type"] == "not_ok"]) == 1
 
 
 def test_requires_authentication(client):

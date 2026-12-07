@@ -12,17 +12,16 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.errors import DomainError
 from app.core.security import current_device
-from app.models import Consent, Device, DeviceEvent, Elder, Pause, Reaction
+from app.models import Device, DeviceEvent, Elder, Pause, Reaction
 from app.schemas.device import AnswerIn, ConsentIn, EventsIn, HeartbeatIn, PairIn
-from app.services import health, occurrences, pairing
+from app.services import devices, health, occurrences, pairing
 from app.services.occurrence_time import end_of_local_day, local_date_of
 
 router = APIRouter(prefix="/v1/device", tags=["device"])
 
 
 def _require_consent(session: Session, device: Device) -> None:
-    has = session.exec(select(Consent.id).where(Consent.device_id == device.id)).first()
-    if not has:
+    if devices.ready_since(session, device) is None:
         raise DomainError("consent_required", "O idoso precisa aceitar o termo antes de começar.", 403)
 
 
@@ -51,14 +50,13 @@ def pair(body: PairIn, session: Session = Depends(get_session)):
 
 @router.post("/consent", status_code=204)
 def consent(body: ConsentIn, device: Device = Depends(current_device), session: Session = Depends(get_session)):
-    session.add(
-        Consent(
-            elder_id=device.elder_id,
-            device_id=device.id,
-            terms_version=body.terms_version,
-            text_hash=body.text_hash,
-            accepted_at=body.accepted_at,
-        )
+    devices.register_consent(
+        session,
+        device,
+        terms_version=body.terms_version,
+        text_hash=body.text_hash,
+        accepted_at=body.accepted_at,
+        now=utcnow(),
     )
     session.commit()
 

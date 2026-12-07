@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from app.core.errors import DomainError
 from app.models import Device, DeviceEvent, Elder, Occurrence, Pause, Reaction, Schedule
-from app.services import alerts
+from app.services import alerts, devices
 from app.services.occurrence_time import compute_deadline, compute_due_at, local_date_of
 
 ANSWERS = {"ok": "answered_ok", "not_ok": "answered_not_ok"}
@@ -100,17 +100,24 @@ def ensure_occurrence(
 
 
 def materialize(session: Session, now: datetime) -> int:
-    """Worker, etapa 1: cria as ocorrências de hoje e amanhã (hora local de cada idoso)."""
+    """Worker, etapa 1: cria as ocorrências de hoje e amanhã (hora local de cada idoso).
+
+    D19: sem celular pronto ninguém é cobrado. Não nasce ocorrência para idoso sem celular pronto,
+    nem com `due_at` anterior ao "pronto desde": ela nasceria já vencida e o worker avisaria "não
+    respondeu" logo depois de "o bom dia começa no próximo horário".
+    """
     created = 0
     elders = {e.id: e for e in session.exec(select(Elder)).all()}
+    ready = devices.ready_since_by_elder(session)
     schedules = session.exec(select(Schedule).where(Schedule.kind == "checkin")).all()
     for s in schedules:
         elder = elders.get(s.elder_id)
-        if elder is None:
+        since = ready.get(s.elder_id)
+        if elder is None or since is None:
             continue
         today = local_date_of(now, elder.timezone)
         for d in (today, today + timedelta(days=1)):
-            if schedule_applies(s, d):
+            if schedule_applies(s, d) and compute_due_at(d, s.local_time, elder.timezone) >= since:
                 _, was_created = ensure_occurrence(session, elder, s, d)
                 created += int(was_created)
     return created
@@ -122,6 +129,9 @@ def escalate_overdue(session: Session, now: datetime) -> int:
     Rede de segurança: se a agenda da ocorrência não vale mais na `local_date` dela (versão
     encerrada, dado antigo, bug futuro), a ocorrência é cancelada sem alerta e não conta como
     escalada. Nenhum caminho pode gerar "não respondeu" para uma versão que já não valia.
+
+    D19: o mesmo vale se, no horário da ocorrência, não havia celular pronto (celular revogado, ou
+    trocado depois do horário): cancelada, sem alerta, fora da contagem.
     """
     overdue = session.exec(
         select(Occurrence)
@@ -137,9 +147,12 @@ def escalate_overdue(session: Session, now: datetime) -> int:
             session.add(occ)
             continue
         elder = session.get(Elder, occ.elder_id)
-        device = session.exec(
-            select(Device).where(Device.elder_id == occ.elder_id, Device.revoked_at == None)  # noqa: E711
-        ).first()
+        device = devices.active_device(session, occ.elder_id)
+        since = devices.ready_since(session, device) if device is not None else None
+        if since is None or since > occ.due_at:
+            occ.status = "cancelled"
+            session.add(occ)
+            continue
         occ.status = "no_answer"
         occ.escalated_at = now
         session.add(occ)
@@ -150,8 +163,8 @@ def escalate_overdue(session: Session, now: datetime) -> int:
             now,
             occurrence_id=occ.id,
             payload={
-                "last_seen_local": alerts.local_hhmm(device.last_seen_at if device else None, elder.timezone),
-                "battery_pct": (device.last_health or {}).get("battery_pct") if device else None,
+                "last_seen_local": alerts.local_hhmm(device.last_seen_at, elder.timezone),
+                "battery_pct": (device.last_health or {}).get("battery_pct"),
             },
         )
         escalated += 1
@@ -426,6 +439,9 @@ def cancel_pause(session: Session, pause: Pause, now: datetime) -> None:
 
 def today_state(session: Session, elder: Elder, now: datetime) -> dict:
     today = local_date_of(now, elder.timezone)
+    since = devices.elder_ready_since(session, elder.id)
+    if since is None:
+        return {"local_date": today, "status": "awaiting_device"}  # D19: ainda não há celular pronto
     schedules = active_schedules(session, elder.id, today)
     applicable = [s for s in schedules if schedule_applies(s, today)]
     if not applicable:
@@ -435,6 +451,8 @@ def today_state(session: Session, elder: Elder, now: datetime) -> dict:
     ).first()
     if occ is None:
         due = compute_due_at(today, applicable[0].local_time, elder.timezone)
+        if due < since:
+            return {"local_date": today, "status": "not_scheduled"}  # celular ficou pronto depois do horário
         return {"local_date": today, "status": "scheduled", "due_at": due}
     return {
         "local_date": today,

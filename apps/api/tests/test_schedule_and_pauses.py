@@ -43,6 +43,7 @@ def test_new_time_already_passed_starts_tomorrow(client, engine):
 
 def test_change_cancels_todays_pending_occurrence_of_old_version(client, engine):
     w = World(client, "09:00")
+    w.pair()
     with Session(engine) as s:
         run_once(s, FakeSender())  # materializa hoje às 09:00
     client.put(f"/v1/family/elders/{w.elder_id}/checkin-schedule", json={"local_time": "10:30"}, headers=fam(w.ana))
@@ -59,6 +60,7 @@ def test_days_of_week_respected(client, engine):
     # 2026-12-04 é sexta. Muda para segunda a quinta: a versão antiga vale até o fim de hoje,
     # a nova começa amanhã (sábado) e não cobra sábado nem domingo.
     w = World(client)
+    w.pair()
     r = client.put(
         f"/v1/family/elders/{w.elder_id}/checkin-schedule",
         json={"local_time": "09:00", "days_of_week": [1, 2, 3, 4]},
@@ -80,6 +82,7 @@ def test_days_of_week_respected(client, engine):
 
 def test_pause_skips_occurrence_and_prevents_escalation(client, engine):
     w = World(client)
+    w.pair()
     sender = FakeSender()
     with Session(engine) as s:
         run_once(s, sender)
@@ -93,11 +96,12 @@ def test_pause_skips_occurrence_and_prevents_escalation(client, engine):
     clock.freeze(at(13, 0))
     with Session(engine) as s:
         assert run_once(s, sender)["escalated"] == 0
-    assert sender.sent == []
+    assert [m["data"]["type"] for m in sender.sent if m["data"]["type"] != "device_ready"] == []
 
 
 def test_cancelling_pause_reopens_occurrence(client, engine):
     w = World(client)
+    w.pair()
     with Session(engine) as s:
         run_once(s, FakeSender())
     pause = client.post(
@@ -112,6 +116,7 @@ def test_cancelling_pause_reopens_occurrence(client, engine):
 
 def test_materialization_during_pause_creates_skipped(client, engine):
     w = World(client)
+    w.pair()
     client.post(
         f"/v1/family/elders/{w.elder_id}/pauses",
         json={"starts_at": "2026-12-04T00:00:00Z", "ends_at": "2026-12-05T03:00:00Z"},
@@ -134,6 +139,7 @@ def test_device_can_start_a_day_off(client):
 
 def test_elder_created_after_the_time_shows_schedule_starting_tomorrow(client):
     w = World(client, "07:00")  # agora são 08:00: o primeiro bom dia é amanhã
+    w.pair()
     detail = client.get(f"/v1/family/elders/{w.elder_id}", headers=fam(w.ana)).json()
     assert detail["checkin_time"] == "07:00"
     assert detail["today"]["status"] == "not_scheduled"

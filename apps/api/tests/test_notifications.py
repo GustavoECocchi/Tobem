@@ -23,8 +23,9 @@ API_DIR = Path(__file__).resolve().parents[1]
 
 
 def _types(engine) -> list[str]:
+    """Tipos dos alertas das respostas; o `device_ready` do pareamento fica de fora."""
     with Session(engine) as s:
-        return sorted(a.type for a in s.exec(select(Alert)).all())
+        return sorted(a.type for a in s.exec(select(Alert)).all() if a.type != "device_ready")
 
 
 def _escalate(client, engine, w: World) -> None:
@@ -43,16 +44,17 @@ def test_ok_answer_notifies_family_with_the_local_time(client, engine):
     assert w.answer("ok").json()["status"] == "answered_ok"
     assert _types(engine) == ["ok"]
     with Session(engine) as s:
-        assert s.exec(select(Alert)).one().payload["answered_local"] == "09:02"
+        assert s.exec(select(Alert).where(Alert.type == "ok")).one().payload["answered_local"] == "09:02"
 
     sender = FakeSender()
     with Session(engine) as s:
         run_once(s, sender)
-    assert len(sender.sent) == 1
-    assert sender.sent[0]["title"] == "Maria deu bom dia 👍"
-    assert sender.sent[0]["body"] == "Às 09:02."
-    assert sender.sent[0]["token"] == "ExponentPushToken[ana]"
-    assert sender.sent[0]["urgent"] is False
+    pushes = [m for m in sender.sent if m["data"]["type"] == "ok"]
+    assert len(pushes) == 1
+    assert pushes[0]["title"] == "Maria deu bom dia 👍"
+    assert pushes[0]["body"] == "Às 09:02."
+    assert pushes[0]["token"] == "ExponentPushToken[ana]"
+    assert pushes[0]["urgent"] is False
 
 
 def test_ok_from_no_answer_is_only_late_answer(client, engine):
