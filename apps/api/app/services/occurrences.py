@@ -3,6 +3,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from datetime import time as dtime
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError  # noqa: F401  (re-exportado para as rotas)
 from sqlmodel import Session, select
 
@@ -37,6 +38,15 @@ def active_schedules(session: Session, elder_id: uuid.UUID, on_date: date) -> li
     return [s for s in rows if s.valid_until is None or s.valid_until >= on_date]
 
 
+def latest_checkin_schedule(session: Session, elder_id: uuid.UUID) -> Schedule | None:
+    """A versão mais recente da agenda de check-in: a única que nenhuma outra substituiu."""
+    return session.exec(
+        select(Schedule)
+        .where(Schedule.elder_id == elder_id, Schedule.kind == "checkin", Schedule.superseded_by == None)  # noqa: E711
+        .order_by(Schedule.valid_from.desc(), Schedule.created_at.desc())
+    ).first()
+
+
 def current_or_next_schedule(session: Session, elder_id: uuid.UUID, on_date: date) -> Schedule | None:
     """A agenda que vale hoje ou, se ainda não começou (criada depois do horário), a próxima."""
     active = active_schedules(session, elder_id, on_date)
@@ -44,7 +54,13 @@ def current_or_next_schedule(session: Session, elder_id: uuid.UUID, on_date: dat
         return active[0]
     return session.exec(
         select(Schedule)
-        .where(Schedule.elder_id == elder_id, Schedule.kind == "checkin", Schedule.valid_from > on_date)
+        .where(
+            Schedule.elder_id == elder_id,
+            Schedule.kind == "checkin",
+            Schedule.valid_from > on_date,
+            # ignora versões substituídas antes de começar (valid_until < valid_from): nunca valeram
+            or_(Schedule.valid_until == None, Schedule.valid_until >= Schedule.valid_from),  # noqa: E711
+        )
         .order_by(Schedule.valid_from)
     ).first()
 
@@ -241,20 +257,30 @@ def replace_checkin_schedule(
     user_id: uuid.UUID,
     now: datetime,
 ) -> Schedule:
-    """Muda horário/dias SEM editar a agenda antiga: encerra e cria uma nova versão."""
+    """Muda horário/dias SEM editar a agenda antiga: encerra e cria uma nova versão.
+
+    Invariante: em qualquer data vale no máximo uma agenda de check-in por idoso, e só a
+    versão mais recente tem `superseded_by IS NULL`. Em agendas existentes só `valid_until`
+    e `superseded_by` mudam (D12).
+    """
     today = local_date_of(now, elder.timezone)
-    old = next(iter(active_schedules(session, elder.id, today)), None)
     new_due_today = compute_due_at(today, local_time, elder.timezone)
 
-    todays_old_occ = None
-    if old is not None:
-        todays_old_occ = session.exec(
-            select(Occurrence).where(Occurrence.schedule_id == old.id, Occurrence.local_date == today)
+    # A versão a substituir é a mais recente, mesmo que ainda nem tenha começado a valer.
+    latest = latest_checkin_schedule(session, elder.id)
+
+    # "A mudança vale já hoje?" olha a ocorrência de hoje da versão que vale hoje (não a da mais
+    # recente): se hoje já foi respondido, a nova versão não pode criar um segundo check-in hoje.
+    applying_today = next(iter(active_schedules(session, elder.id, today)), None)
+    todays_occ = None
+    if applying_today is not None:
+        todays_occ = session.exec(
+            select(Occurrence).where(Occurrence.schedule_id == applying_today.id, Occurrence.local_date == today)
         ).first()
 
-    # A mudança vale já hoje só se hoje ainda não foi respondido e o novo horário ainda não passou.
+    # Vale já hoje só se hoje ainda não foi respondido e o novo horário ainda não passou.
     start_today = (
-        (todays_old_occ is None or todays_old_occ.status == "pending")
+        (todays_occ is None or todays_occ.status == "pending")
         and new_due_today > now
         and sun0(today) in days_of_week
     )
@@ -263,7 +289,7 @@ def replace_checkin_schedule(
     new = Schedule(
         elder_id=elder.id,
         kind="checkin",
-        title=old.title if old else "Bom dia",
+        title=latest.title if latest else "Bom dia",
         local_time=local_time,
         days_of_week=sorted(set(days_of_week)),
         valid_from=valid_from,
@@ -273,17 +299,19 @@ def replace_checkin_schedule(
     session.add(new)
     session.flush()
 
-    if old is not None:
-        if start_today:
-            old.valid_until = today - timedelta(days=1)
-            if todays_old_occ is not None and todays_old_occ.status == "pending":
-                todays_old_occ.status = "cancelled"
-                session.add(todays_old_occ)
-        else:
-            old.valid_until = today
-        old.superseded_by = new.id
-        session.add(old)
-        _cancel_pending_after(session, old)
+    # Encerra toda versão que ainda valeria a partir de `valid_from` (inclusive as que ainda não
+    # começaram: ficam com valid_until < valid_from, ou seja, nunca valeram).
+    last_valid_day = valid_from - timedelta(days=1)
+    for old in session.exec(
+        select(Schedule).where(Schedule.elder_id == elder.id, Schedule.kind == "checkin", Schedule.id != new.id)
+    ).all():
+        if old.valid_until is None or old.valid_until > last_valid_day:
+            old.valid_until = last_valid_day
+            session.add(old)
+            _cancel_pending_after(session, old)
+    if latest is not None:
+        latest.superseded_by = new.id
+        session.add(latest)
     session.flush()
     return new
 
