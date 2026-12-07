@@ -1,0 +1,14 @@
+{
+  "description": "Casos compartilhados: Python (apps/api) e TypeScript (packages/shared) precisam dar o mesmo resultado.",
+  "cases": [
+    { "name": "São Paulo, sem horário de verão", "tz": "America/Sao_Paulo", "local_date": "2026-12-04", "local_time": "09:00", "expected_utc": "2026-12-04T12:00:00Z" },
+    { "name": "São Paulo, meia-noite", "tz": "America/Sao_Paulo", "local_date": "2026-12-04", "local_time": "00:00", "expected_utc": "2026-12-04T03:00:00Z" },
+    { "name": "São Paulo, 23:59 (muda o dia em UTC)", "tz": "America/Sao_Paulo", "local_date": "2026-12-04", "local_time": "23:59", "expected_utc": "2026-12-05T02:59:00Z" },
+    { "name": "Manaus (UTC-4)", "tz": "America/Manaus", "local_date": "2026-12-04", "local_time": "09:00", "expected_utc": "2026-12-04T13:00:00Z" },
+    { "name": "Lisboa no verão (UTC+1)", "tz": "Europe/Lisbon", "local_date": "2026-07-01", "local_time": "09:00", "expected_utc": "2026-07-01T08:00:00Z" },
+    { "name": "Lisboa no inverno (UTC+0)", "tz": "Europe/Lisbon", "local_date": "2026-12-01", "local_time": "09:00", "expected_utc": "2026-12-01T09:00:00Z" },
+    { "name": "Nova York, pulo para frente (horário inexistente 02:30)", "tz": "America/New_York", "local_date": "2026-03-08", "local_time": "02:30", "expected_utc": "2026-03-08T07:30:00Z" },
+    { "name": "Nova York, volta para trás (01:30 repete; vale a primeira)", "tz": "America/New_York", "local_date": "2026-11-01", "local_time": "01:30", "expected_utc": "2026-11-01T05:30:00Z" },
+    { "name": "Nova York, dia normal de verão", "tz": "America/New_York", "local_date": "2026-07-15", "local_time": "09:00", "expected_utc": "2026-07-15T13:00:00Z" }
+  ]
+}

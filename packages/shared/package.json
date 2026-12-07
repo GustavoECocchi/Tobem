@@ -1,0 +1,10 @@
+{
+  "name": "@tobem/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lógica compartilhada entre o app e a API (espelhada em apps/api/app/services/occurrence_time.py)",
+  "scripts": {
+    "test": "node --test"
+  }
+}
