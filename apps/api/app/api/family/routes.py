@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, select
 
 from app.core.clock import utcnow
@@ -178,7 +178,7 @@ def delete_pause(elder_id: uuid.UUID, pause_id: uuid.UUID, user_id: uuid.UUID = 
 
 
 @router.get("/elders/{elder_id}/occurrences", response_model=list[OccurrenceOut])
-def history(elder_id: uuid.UUID, from_: str | None = None, to: str | None = None, user_id: uuid.UUID = Depends(current_user_id), session: Session = Depends(get_session)):
+def history(elder_id: uuid.UUID, from_: str | None = Query(default=None, alias="from"), to: str | None = None, user_id: uuid.UUID = Depends(current_user_id), session: Session = Depends(get_session)):
     from datetime import date
 
     elder, _ = member_of(session, elder_id, user_id)
