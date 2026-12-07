@@ -54,7 +54,9 @@ stateDiagram-v2
     pending --> answered_not_ok: 👎 (no prazo)
     pending --> no_answer: prazo vencido (worker)
     pending --> skipped: folga ativada depois
-    pending --> cancelled: agenda removida
+    pending --> cancelled: agenda trocada ou removida
+    skipped --> cancelled: agenda trocada
+    skipped --> pending: folga cancelada (prazo não vencido)
     no_answer --> answered_ok: 👍 atrasado (late_answer_at)
     no_answer --> answered_not_ok: 👎 atrasado (late_answer_at)
     answered_ok --> [*]
