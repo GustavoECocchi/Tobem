@@ -67,8 +67,8 @@ flowchart LR
 
 ## Worker (a cada 60 s)
 
-1. **Materializar:** para cada agenda ativa, cria ocorrências de hoje e amanhã (hora local do idoso) com `INSERT … ON CONFLICT DO NOTHING`; dias de folga → `skipped`.
-2. **Escalar:** seleciona `pending` com `deadline_at < now()` (`FOR UPDATE SKIP LOCKED`), muda para `no_answer` e cria alertas para os membros.
+1. **Materializar:** para cada agenda ativa, cria ocorrências de hoje e amanhã (hora local do idoso) com `INSERT … ON CONFLICT DO NOTHING`; dias de folga → `skipped`. Só para idoso com celular pronto, e nunca com `due_at` anterior ao "pronto desde" (D19).
+2. **Escalar:** seleciona `pending` com `deadline_at < now()` (`FOR UPDATE SKIP LOCKED`), muda para `no_answer` e cria alertas para os membros. Se a agenda não vale mais na data ou não havia celular pronto no `due_at`, cancela a ocorrência sem alerta (D19).
 3. **Celular em silêncio:** dispositivos com `last_seen_at < now() − 26h` sem alerta `device_silent` nas últimas 24 h → alerta.
 4. **Enviar alertas pendentes:** alertas com `sent_at IS NULL` → Expo Push; registra erro e tenta de novo com backoff.
 

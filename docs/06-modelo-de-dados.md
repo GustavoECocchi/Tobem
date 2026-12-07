@@ -154,7 +154,8 @@ create table alerts (
   elder_id           uuid not null references elders(id) on delete cascade,
   occurrence_id      uuid references occurrences(id) on delete cascade,
   type               text not null check (type in
-                     ('not_ok','no_answer','late_answer','permission_lost','device_silent','acknowledged')),
+                     ('not_ok','no_answer','late_answer','permission_lost','device_silent','acknowledged',
+                      'ok','device_ready')),
   recipient_user_id  uuid not null references profiles(id),
   channel            text not null default 'push' check (channel in ('push','whatsapp')),
   payload            jsonb not null default '{}',
@@ -207,7 +208,8 @@ create table consents (
 ## Regras de negócio no banco/serviço
 
 1. `deadline_at = due_at + elders.server_grace_min`.
-2. Resposta para ocorrência `pending` → `answered_*`; para `no_answer` → `answered_*` + `late_answer_at` + alerta `late_answer`; para `answered_*`/`skipped`/`cancelled` → ignorar (registrar evento).
+2. Resposta do idoso (D17, D18): nunca é recusada (só agenda de outro idoso → 404). Ocorrência `pending`, `no_answer`, `skipped` ou `cancelled` → `answered_*` (vinda de `no_answer`, também `late_answer_at`); `answered_ok` + 👎 → `answered_not_ok`; `answered_not_ok` ou 👍 sobre 👍 → nada muda (só registra o evento). Cada resposta aplicada cria um único alerta: 👎 → `not_ok`; 👍 vindo de `no_answer` → `late_answer`; demais 👍 → `ok`.
 3. Materialização ignora agendas com `valid_until < local_date` ou `valid_from > local_date`, e dias fora de `days_of_week`.
 4. Folga ativa no `due_at` → ocorrência `skipped`.
 5. Parear um novo dispositivo revoga o anterior (`revoked_at = now()`).
+6. Celular pronto (D19): dispositivo ativo com consentimento; "pronto desde" = `consents.created_at` do primeiro consentimento do dispositivo (relógio do servidor, nunca `accepted_at`). Sem celular pronto não há ocorrência nova nem com `due_at` anterior ao "pronto desde"; uma `pending` sem celular pronto no `due_at` vira `cancelled` sem alerta. O primeiro consentimento de cada dispositivo cria o alerta `device_ready` (sem `occurrence_id`, então o serviço confere se é o primeiro).

@@ -61,12 +61,14 @@ Toda escrita do dispositivo é **idempotente**.
 }
 ```
 
+`today.status`: `awaiting_device` (sem celular pronto: ainda não conectou, não aceitou o termo ou foi desconectado; nada é cobrado, D19), `not_scheduled` (nenhum bom dia hoje, inclusive quando o celular ficou pronto depois do horário de hoje), `scheduled` (ocorrência ainda não criada), `pending`, `answered_ok`, `answered_not_ok`, `no_answer`, `skipped`, `cancelled`.
+
 ## Dispositivo
 
 | Método | Rota | Descrição |
 |---|---|---|
 | POST | `/device/pair` | Troca código por `device_token` (sem auth) |
-| POST | `/device/consent` | Registra aceite do idoso |
+| POST | `/device/consent` | Registra aceite do idoso; o 1º aceite do dispositivo deixa o celular pronto e avisa a família (`device_ready`) |
 | GET | `/device/schedule` | Agendas ativas, folgas e parâmetros (com `ETag`) |
 | POST | `/device/answers` | Envia resposta 👍/👎 |
 | POST | `/device/pauses` | Idoso ativa folga do dia |
@@ -114,7 +116,8 @@ O campo `answered` deixa o celular cancelar alarmes já respondidos (ex.: respos
 ```
 
 - Se a ocorrência ainda não existir (worker atrasado), o serviço **cria** a ocorrência na hora (mesma regra de materialização) e aplica a resposta.
-- `answer = "not_ok"` → cria alertas `not_ok` imediatamente.
+- Nenhuma resposta é recusada (D17): só a agenda de outro idoso dá 404. A agenda pode já não valer no dia; a resposta cria a ocorrência se preciso e é aplicada. O pior estado vence: 👎 depois de 👍 vira `answered_not_ok`; depois de `answered_not_ok` nada muda.
+- Toda resposta aplicada avisa a família (D18): `answer = "not_ok"` → alerta `not_ok` imediatamente (de qualquer estado); 👍 vindo de `no_answer` → `late_answer`; os demais 👍 → `ok`.
 
 ### `POST /device/heartbeat`
 
