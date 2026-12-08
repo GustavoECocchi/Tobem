@@ -23,8 +23,11 @@
 | `USE_FULL_SCREEN_INTENT` | no Android 14+, a Play revoga para apps que não sejam de chamada/alarme; o usuário pode desligar em "Acesso especial" | verificar com `NotificationManager.canUseFullScreenIntent()`; se negado, abrir `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT` | ✅ |
 | `RECEIVE_BOOT_COMPLETED` | normal | manifesto | ✅ |
 | `VIBRATE`, `WAKE_LOCK` | normal | manifesto | — |
+| `INTERNET` | normal | manifesto | ✅ |
 | Otimização de bateria | — | **não** declarar `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (a Play restringe); abrir `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` e guiar o usuário | ⚠️ recomendado |
 | Início automático (Xiaomi, Samsung, Motorola etc.) | depende do fabricante | tela de ajuda por fabricante (referência: dontkillmyapp.com) | ⚠️ recomendado |
+
+> **Permissões do template do Expo:** as que ele traz sem uso ficam bloqueadas em `android.blockedPermissions` (`SYSTEM_ALERT_WINDOW`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`). O manifesto de debug ainda declara `SYSTEM_ALERT_WINDOW` para as ferramentas de desenvolvimento; o de release não. O teste `apps/mobile/__tests__/android-permissions.test.ts` só aceita permissões desta tabela (D33).
 
 > **Regra da Play:** só pedir permissões necessárias à função principal anunciada, explicar antes de pedir e respeitar a recusa sem manipular o usuário. Se o idoso recusar algo, o app continua funcionando no modo possível e a família é informada.
 
