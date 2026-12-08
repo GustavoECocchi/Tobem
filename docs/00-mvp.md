@@ -15,7 +15,7 @@
 
 | # | Funcionalidade | Detalhe em | Estado no repositório |
 |---|---|---|---|
-| 1 | Familiar cria perfil e cadastra o idoso com horário do bom dia | docs/02 RF-01..05, docs/07 | API pronta e testada |
+| 1 | Familiar cria perfil e cadastra o idoso (nome e fuso); a hora do bom dia é o idoso quem escolhe (D21) | docs/02 RF-01..05, docs/07 | API pronta e testada |
 | 2 | Código de 6 dígitos para conectar o celular do idoso (sem senha para ele) | docs/02, docs/07 `/device/pair` | API pronta e testada |
 | 3 | Idoso aceita o termo de consentimento | docs/09 | API pronta e testada |
 | 4 | Alarme no horário combinado, abre a tela de resposta | docs/08 | **App: a fazer** (ver 6) |
@@ -23,7 +23,7 @@
 | 6 | 👎 avisa a família na hora (push) | docs/03 | API pronta e testada |
 | 7 | Sem resposta: tocar de novo (+10 min, até 2×) e, no prazo (+35 min), avisar a família | docs/03 | Servidor pronto; re-toque no app a fazer |
 | 8 | Painel da família com o estado de hoje (✅ ⏳ ⚠️) e histórico de 30 dias | docs/04 | API pronta; **telas a fazer** |
-| 9 | Mudar o horário do bom dia (agenda versionada) | docs/06 | API pronta e testada |
+| 9 | O idoso escolhe e muda a hora do bom dia pelo próprio celular; a família vê a hora e a troca marcada (agenda versionada, D21) | docs/06 | API pronta e testada |
 | 10 | Folga (viagem, hospital): ninguém é cobrado nesse período | docs/02 | API pronta e testada |
 | 11 | Reação da família (❤️ + frase de até 80 letras) que o idoso vê depois do 👍 | docs/01 princípio de reciprocidade | API pronta; telas a fazer |
 | 12 | Sinal de saúde do celular (permissões, bateria) com alerta de "perdeu permissão" e "celular sem sinal" | docs/08 | API e worker prontos |
@@ -40,9 +40,9 @@
 5. **Depois do 👍:** "Bom dia enviado ✓" + reação da família. **Depois do 👎:** "Avisamos Ana e João" + botões "Ligar para Ana" e "Ligar 192".
 
 **Família**
-6. **Entrada** (login) e **cadastro do idoso** (nome, horário).
+6. **Entrada** (login) e **cadastro do idoso** (nome).
 7. **Painel:** cartão do idoso com o estado de hoje, última vez que o celular deu sinal e bateria.
-8. **Detalhe do idoso:** histórico, gerar código de conexão, mudar horário, criar folga, enviar reação.
+8. **Detalhe do idoso:** histórico, gerar código de conexão, ver a hora em que ele acorda e a troca marcada, criar folga, enviar reação.
 9. **Alertas:** lista com "Estou cuidando disso" e botão de ligar.
 
 Textos exatos e tom de voz: `docs/04`. Todo texto fica em `src/i18n/pt-BR.ts`.

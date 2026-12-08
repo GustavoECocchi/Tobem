@@ -9,7 +9,7 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 
 **RF-02 — Cadastro do familiar.** O familiar entra com e-mail (código de uso único) e informa seu nome.
 
-**RF-03 — Cadastro do idoso.** O familiar cria o idoso com nome de exibição, fuso horário (padrão `America/Sao_Paulo`) e horário do check-in (padrão 09:00).
+**RF-03 — Cadastro do idoso.** O familiar cria o idoso com nome de exibição e fuso horário (padrão `America/Sao_Paulo`); **sem horário**: a hora do bom dia é o idoso quem escolhe (D21).
 
 **RF-04 — Pareamento do celular do idoso.** O familiar gera um código de 6 dígitos (e QR code) válido por 15 minutos; no celular do idoso, digita ou lê o código.
 - CA: o idoso nunca cria conta nem senha; o código só pode ser usado uma vez; cada idoso tem no máximo 1 dispositivo ativo (parear um novo revoga o anterior).
@@ -24,6 +24,11 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 **RF-07 — Treino do botão.** O idoso pratica segurar o 👍 duas vezes antes de concluir a instalação.
 
 **RF-08 — Convidar outros familiares.** O admin convida outros membros (irmãos etc.) por e-mail; cada membro escolhe se recebe alertas.
+
+**RF-09 — Questionário do idoso.** Depois do termo (RF-05), o celular pergunta ao idoso (1) como a família deve se referir a ele nos avisos: "ela", "ele" ou só o nome (D23); e (2) a que horas ele costuma acordar. O bom dia é nessa hora, todos os dias. Vale hoje se a hora ainda não passou; senão, a partir de amanhã (D21).
+- CA: a família é avisada ("Hoje a Maria vai acordar às 7h30").
+- CA: repetir a mesma hora não muda nada nem avisa de novo.
+- CA: o app nunca deduz o gênero pelo nome.
 
 ## Check-in diário
 
@@ -52,7 +57,7 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 
 **RF-21 — Alerta "não está bem".** Ao receber 👎, o servidor notifica imediatamente todos os membros com alertas ativos.
 - CA: chega em até 60 s quando o celular do idoso tem internet; a notificação tem ação "Ligar".
-- CA: o 👎 avisa em qualquer situação (dia de folga, celular que não recebeu a troca de horário, depois de um 👍), e nenhuma resposta do idoso é recusada (D17).
+- CA: o 👎 avisa em qualquer situação (dia de folga, celular com uma agenda desatualizada, depois de um 👍), e nenhuma resposta do idoso é recusada (D17).
 
 **RF-22 — Alerta "sem resposta".** Se não houver resposta até o prazo (padrão: horário + 35 min), o servidor avisa todos os membros com alertas ativos.
 - CA: o alerta diz há quanto tempo o celular deu o último sinal e o nível de bateria informado.
@@ -63,7 +68,7 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 
 **RF-25 — Reagir.** O familiar envia ❤️/👏/☀️ e uma mensagem de até 80 caracteres; o idoso vê na tela pós-👍 e na tela inicial.
 
-**RF-26 — Configurar horário.** O admin muda o horário ou os dias do bom dia; a mudança vale a partir do dia seguinte e o bom dia de hoje não muda (D20). Para mudar só hoje, use a folga (RF-14). O celular do idoso recebe a nova agenda na próxima sincronização (ao abrir o app e periodicamente).
+**RF-26 — Configurar horário.** O idoso muda a hora em que acorda pelo próprio celular; a mudança vale a partir do dia seguinte e o bom dia de hoje não muda (D20). A família não muda o horário (D21): vê a hora de hoje e a troca marcada e é avisada.
 - CA: o painel mostra o horário de hoje e a mudança marcada para amanhã.
 
 **RF-33 — Aviso do bom dia.** Todo 👍 avisa a família, no canal "avisos" (prioridade normal): "Maria deu bom dia 👍. Às 9:02.", com a hora em que o servidor recebeu a resposta, no fuso do idoso, nunca a do celular (D18).
