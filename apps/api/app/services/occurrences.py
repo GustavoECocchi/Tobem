@@ -437,23 +437,7 @@ def cancel_pause(session: Session, pause: Pause, now: datetime) -> None:
     session.flush()
 
 
-def today_state(session: Session, elder: Elder, now: datetime) -> dict:
-    today = local_date_of(now, elder.timezone)
-    since = devices.elder_ready_since(session, elder.id)
-    if since is None:
-        return {"local_date": today, "status": "awaiting_device"}  # D19: ainda não há celular pronto
-    schedules = active_schedules(session, elder.id, today)
-    applicable = [s for s in schedules if schedule_applies(s, today)]
-    if not applicable:
-        return {"local_date": today, "status": "not_scheduled"}
-    occ = session.exec(
-        select(Occurrence).where(Occurrence.schedule_id == applicable[0].id, Occurrence.local_date == today)
-    ).first()
-    if occ is None:
-        due = compute_due_at(today, applicable[0].local_time, elder.timezone)
-        if due < since:
-            return {"local_date": today, "status": "not_scheduled"}  # celular ficou pronto depois do horário
-        return {"local_date": today, "status": "scheduled", "due_at": due}
+def _occurrence_card(today: date, occ: Occurrence) -> dict:
     return {
         "local_date": today,
         "status": occ.status,
@@ -463,3 +447,39 @@ def today_state(session: Session, elder: Elder, now: datetime) -> dict:
         "source": occ.answer_source,
     }
 
+
+def today_state(session: Session, elder: Elder, now: datetime) -> dict:
+    """Card "hoje" do painel (RF-20). O que o idoso já respondeu hoje nunca fica escondido.
+
+    1. 👎 do dia, de qualquer versão da agenda, com ou sem celular pronto: vence tudo (D17).
+    2. Sem celular pronto (D19): o que já aconteceu hoje (`answered_ok`, `no_answer`) continua visível;
+       senão `awaiting_device`. `pending`, `skipped` e `cancelled` não contam: nada disso será cobrado.
+    3. Com celular pronto: a ocorrência da agenda de hoje, `scheduled` ou `not_scheduled`.
+    """
+    today = local_date_of(now, elder.timezone)
+    todays = session.exec(
+        select(Occurrence).where(Occurrence.elder_id == elder.id, Occurrence.local_date == today)
+    ).all()
+
+    not_ok = [o for o in todays if o.status == "answered_not_ok"]
+    if not_ok:
+        return _occurrence_card(today, min(not_ok, key=lambda o: o.answered_at or o.due_at))
+
+    since = devices.elder_ready_since(session, elder.id)
+    if since is None:
+        happened = [o for o in todays if o.status in ("answered_ok", "no_answer")]
+        if happened:
+            return _occurrence_card(today, max(happened, key=lambda o: o.due_at))
+        return {"local_date": today, "status": "awaiting_device"}  # D19: ainda não há celular pronto
+
+    schedules = active_schedules(session, elder.id, today)
+    applicable = [s for s in schedules if schedule_applies(s, today)]
+    if not applicable:
+        return {"local_date": today, "status": "not_scheduled"}
+    occ = next((o for o in todays if o.schedule_id == applicable[0].id), None)
+    if occ is None:
+        due = compute_due_at(today, applicable[0].local_time, elder.timezone)
+        if due < since:
+            return {"local_date": today, "status": "not_scheduled"}  # celular ficou pronto depois do horário
+        return {"local_date": today, "status": "scheduled", "due_at": due}
+    return _occurrence_card(today, occ)
