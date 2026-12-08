@@ -14,7 +14,15 @@ class Schedule(SQLModel, table=True):
     encerre a atual (valid_until, superseded_by) e crie uma nova."""
 
     __tablename__ = "schedules"
-    __table_args__ = (CheckConstraint("kind in ('checkin')", name="schedules_kind"),)
+    __table_args__ = (
+        CheckConstraint("kind in ('checkin')", name="schedules_kind"),
+        # D21: quem criou a versão é a família (created_by) ou o celular do idoso (created_by_device), nunca os dois
+        CheckConstraint(
+            "(created_by IS NOT NULL AND created_by_device IS NULL)"
+            " OR (created_by IS NULL AND created_by_device IS NOT NULL)",
+            name="schedules_created_by_one",
+        ),
+    )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     elder_id: uuid.UUID = Field(foreign_key="elders.id", ondelete="CASCADE")
@@ -26,5 +34,6 @@ class Schedule(SQLModel, table=True):
     valid_until: date | None = None  # None = sem fim
     payload: dict = Field(default_factory=dict, sa_type=JSONType)
     superseded_by: uuid.UUID | None = Field(default=None, foreign_key="schedules.id")
-    created_by: uuid.UUID = Field(foreign_key="profiles.id")
+    created_by: uuid.UUID | None = Field(default=None, foreign_key="profiles.id")
+    created_by_device: uuid.UUID | None = Field(default=None, foreign_key="devices.id")
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)

@@ -10,6 +10,7 @@ from app.core.types import UTCDateTime
 
 class Elder(SQLModel, table=True):
     __tablename__ = "elders"
+    __table_args__ = (CheckConstraint("pronoun IN ('she', 'he')", name="elders_pronoun"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     display_name: str
@@ -18,6 +19,7 @@ class Elder(SQLModel, table=True):
     max_device_retries: int = 2
     server_grace_min: int = 35
     early_window_min: int = 180
+    pronoun: str | None = None  # D23: 'she' (a Maria), 'he' (o João) ou nulo (só o nome); o app nunca deduz pelo nome
     created_by: uuid.UUID = Field(foreign_key="profiles.id")
     created_at: datetime = Field(default_factory=utcnow, sa_type=UTCDateTime)
 

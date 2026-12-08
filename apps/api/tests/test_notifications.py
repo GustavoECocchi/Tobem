@@ -179,17 +179,33 @@ def test_high_priority_types_are_alert_types():
     assert alerts.HIGH_PRIORITY <= set(ALERT_TYPES)
 
 
-@pytest.mark.parametrize("alert_type", ALERT_TYPES)
-def test_every_alert_type_has_push_text_that_renders(alert_type):
-    assert alert_type in PUSH
+def _push_cases():
+    return [(t, variant, pronoun) for t, variants in PUSH.items() for variant in variants for pronoun in ("she", "he", None)]
+
+
+def test_every_alert_type_has_push_text():
+    assert set(PUSH) == set(ALERT_TYPES)
+
+
+@pytest.mark.parametrize("alert_type, variant, pronoun", _push_cases())
+def test_every_alert_type_variant_and_pronoun_renders(alert_type, variant, pronoun):
+    """Todas as variantes de todos os tipos, com os três valores de pronome."""
     alert = Alert(
         elder_id=uuid.uuid4(),
         type=alert_type,
         recipient_user_id=uuid.uuid4(),
-        payload={"elder_name": "Maria", "received_local": "09:02", "who": "Ana"},
+        payload={
+            "elder_name": "Maria", "pronoun": pronoun, "received_local": "09:02", "who": "Ana",
+            "wake_time": "7h30", "variant": variant,
+        },
     )
     title, body = alerts.render_push(alert)
     assert title and body and "{" not in title + body
+
+
+def test_push_has_the_expected_variants():
+    assert set(PUSH["wake_time_set"]) == {"first_today", "first_tomorrow", "change"}
+    assert set(PUSH["device_ready"]) == {"has_schedule", "no_schedule"}
 
 
 # ---------------------------------------------------------------- migração do tipo de alerta
@@ -216,5 +232,37 @@ def test_migrations_apply_and_accept_the_new_alert_types(tmp_path):
 
     for alert_type in ALERT_TYPES:  # o CHECK `alerts_type` do banco aceita todos os tipos do modelo
         insert(alert_type)
+    assert "wake_time_set" in ALERT_TYPES
     with pytest.raises(sqlite3.IntegrityError):
         insert("tipo_inexistente")
+
+    def insert_schedule(created_by: str | None, created_by_device: str | None) -> None:
+        with sqlite3.connect(db) as conn:
+            conn.execute(
+                "INSERT INTO schedules (id, elder_id, kind, title, local_time, days_of_week, valid_from, payload,"
+                " created_by, created_by_device, created_at)"
+                " VALUES (?, ?, 'checkin', 'Bom dia', '09:00:00', '[0,1,2,3,4,5,6]', '2026-12-04', '{}', ?, ?,"
+                " '2026-12-04 11:00:00')",
+                (uuid.uuid4().hex, uuid.uuid4().hex, created_by, created_by_device),
+            )
+
+    insert_schedule(uuid.uuid4().hex, None)  # criada pela família
+    insert_schedule(None, uuid.uuid4().hex)  # criada pelo celular do idoso (D21)
+    with pytest.raises(sqlite3.IntegrityError):  # `schedules_created_by_one`: sem nenhum criador
+        insert_schedule(None, None)
+    with pytest.raises(sqlite3.IntegrityError):  # ...e com os dois
+        insert_schedule(uuid.uuid4().hex, uuid.uuid4().hex)
+
+    def insert_elder(pronoun: str | None) -> None:
+        with sqlite3.connect(db) as conn:
+            conn.execute(
+                "INSERT INTO elders (id, display_name, timezone, retry_interval_min, max_device_retries,"
+                " server_grace_min, early_window_min, created_by, created_at, pronoun)"
+                " VALUES (?, 'Maria', 'America/Sao_Paulo', 10, 2, 35, 180, ?, '2026-12-04 11:00:00', ?)",
+                (uuid.uuid4().hex, uuid.uuid4().hex, pronoun),
+            )
+
+    for pronoun in ("she", "he", None):  # `elders_pronoun`: nulo = só o nome (D23)
+        insert_elder(pronoun)
+    with pytest.raises(sqlite3.IntegrityError):
+        insert_elder("they")
