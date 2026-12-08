@@ -50,3 +50,9 @@ class HeartbeatIn(BaseModel):
     permissions: dict[str, str | bool] = Field(default_factory=dict)
     next_alarm_at: datetime | None = None
     pending_queue_size: int = Field(default=0, ge=0)
+
+
+class ElderPronounIn(BaseModel):
+    """D23: como a família se refere ao idoso nos avisos. `null` = só o nome. Obrigatório: `{}` é 422."""
+
+    pronoun: Literal["she", "he"] | None

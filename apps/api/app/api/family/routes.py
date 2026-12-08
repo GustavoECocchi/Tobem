@@ -54,6 +54,7 @@ def _summary(session: Session, elder: Elder, now: datetime) -> dict:
         "id": elder.id,
         "display_name": elder.display_name,
         "timezone": elder.timezone,
+        "pronoun": elder.pronoun,
         "checkin_time": current.local_time.strftime("%H:%M") if current else None,
         "days_of_week": current.days_of_week if current else [],
         "scheduled_change": (
