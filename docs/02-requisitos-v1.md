@@ -25,9 +25,10 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 
 **RF-08 — Convidar outros familiares.** O admin convida outros membros (irmãos etc.) por e-mail; cada membro escolhe se recebe alertas.
 
-**RF-09 — Questionário do idoso.** Depois do termo (RF-05), o celular pergunta ao idoso (1) como a família deve se referir a ele nos avisos: "ela", "ele" ou só o nome (D23); e (2) a que horas ele costuma acordar. O bom dia é nessa hora, todos os dias. Vale hoje se a hora ainda não passou; senão, a partir de amanhã (D21).
+**RF-09 — Questionário do idoso.** Depois do termo (RF-05), o celular pergunta ao idoso (1) como a família deve se referir a ele nos avisos: "ela", "ele" ou só o nome (D23); e (2) a que horas ele costuma acordar. O bom dia é nessa hora, todos os dias. Vale hoje se a hora ainda não passou; senão, a partir de amanhã (D21). Enquanto não houve nenhum bom dia, corrigir a hora segue a mesma regra (D24).
 - CA: a família é avisada ("Hoje a Maria vai acordar às 7h30").
 - CA: repetir a mesma hora não muda nada nem avisa de novo.
+- CA: corrigir a hora antes do primeiro bom dia vale hoje se a nova hora ainda não passou (D24).
 - CA: o app nunca deduz o gênero pelo nome.
 
 ## Check-in diário
@@ -68,7 +69,7 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 
 **RF-25 — Reagir.** O familiar envia ❤️/👏/☀️ e uma mensagem de até 80 caracteres; o idoso vê na tela pós-👍 e na tela inicial.
 
-**RF-26 — Configurar horário.** O idoso muda a hora em que acorda pelo próprio celular; a mudança vale a partir do dia seguinte e o bom dia de hoje não muda (D20). A família não muda o horário (D21): vê a hora de hoje e a troca marcada e é avisada.
+**RF-26 — Configurar horário.** O idoso muda a hora em que acorda pelo próprio celular; a mudança vale a partir do dia seguinte e o bom dia de hoje não muda (D20). Antes do primeiro bom dia, vale o RF-09 (D24). A família não muda o horário (D21): vê a hora de hoje e a troca marcada e é avisada.
 - CA: o painel mostra o horário de hoje e a mudança marcada para amanhã.
 
 **RF-33 — Aviso do bom dia.** Todo 👍 avisa a família, no canal "avisos" (prioridade normal): "Maria deu bom dia 👍. Às 9:02.", com a hora em que o servidor recebeu a resposta, no fuso do idoso, nunca a do celular (D18).

@@ -107,7 +107,7 @@ O idoso nasce sem agenda: a família não escolhe nem muda o horário (D21). Que
 
 Cria uma nova versão da agenda (`created_by_device` = o dispositivo) e avisa a família com `wake_time_set`. **Idempotente:** se a versão mais recente já tem o mesmo `local_time` e os mesmos dias, não cria versão nem alerta e responde 200 com a versão existente e `changed: false`; repetir a mesma requisição nunca duplica nada. Sem consentimento: 403 `consent_required`; dias fora de 0 a 6 ou hora inválida: 422.
 
-`valid_from`: a primeira hora vale **hoje** se ainda não passou e hoje está nos dias escolhidos; senão, amanhã. D20: toda troca vale sempre a partir de amanhã, mesmo que o novo horário ainda não tenha passado hoje e mesmo com o alarme de hoje tocando. O bom dia de hoje não muda; só a ocorrência de amanhã da versão antiga, se já existir, é cancelada. Para mudar só hoje, use a folga. Duas trocas no mesmo dia: só a última vale amanhã (D16).
+`valid_from`: enquanto nenhuma versão vale hoje (a primeira hora e as correções dela antes do primeiro bom dia, D24), a hora vale **hoje** se ainda não passou e hoje está nos dias escolhidos; senão, amanhã. D20: toda troca vale sempre a partir de amanhã, mesmo que o novo horário ainda não tenha passado hoje e mesmo com o alarme de hoje tocando. O bom dia de hoje não muda; só a ocorrência de amanhã da versão antiga, se já existir, é cancelada. Para mudar só hoje, use a folga. Duas trocas no mesmo dia: só a última vale amanhã (D16).
 
 ### `PATCH /device/elder`
 
