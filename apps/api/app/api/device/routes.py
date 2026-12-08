@@ -73,6 +73,7 @@ def get_schedule(
     elder = session.get(Elder, device.elder_id)
     today = local_date_of(now, elder.timezone)
     schedules = occurrences.active_schedules(session, elder.id, today)
+    upcoming = occurrences.upcoming_schedule(session, elder.id, today)  # D20: o alarme de amanhã
     pauses = session.exec(
         select(Pause).where(Pause.elder_id == elder.id, Pause.cancelled_at == None, Pause.ends_at > now)  # noqa: E711
     ).all()
@@ -102,7 +103,7 @@ def get_schedule(
                 "valid_from": s.valid_from.isoformat(),
                 "valid_until": s.valid_until.isoformat() if s.valid_until else None,
             }
-            for s in schedules
+            for s in [*schedules, *([upcoming] if upcoming else [])]
         ],
         "pauses": [{"id": str(p.id), "starts_at": p.starts_at.isoformat(), "ends_at": p.ends_at.isoformat()} for p in pauses],
         "answered": answered,

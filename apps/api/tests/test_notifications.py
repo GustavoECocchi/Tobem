@@ -17,7 +17,7 @@ from app.services import alerts
 from app.worker import run_once
 
 from .helpers import FakeSender, World, at, fam
-from .test_schedule_versions import _change_time, _worker
+from .test_schedule_versions import _phone_misses_the_change, _status_by_schedule, _worker
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -134,11 +134,9 @@ def test_ok_from_skipped_is_only_ok(client, engine):
 
 def test_ok_from_cancelled_is_only_ok(client, engine):
     w = World(client, "09:00")
-    w.pair()
-    _worker(engine)
-    clock.freeze(at(12, 5))
-    _change_time(client, w, "11:00")  # cancela a ocorrência das 09:00
-    assert w.answer("ok").json()["status"] == "answered_ok"  # agenda antiga, ocorrência cancelled
+    _phone_misses_the_change(client, engine, w, answer_today=False)  # a troca cancelou a ocorrência de amanhã
+    assert _status_by_schedule(engine, "2026-12-05") == {w.schedule_id: "cancelled"}
+    assert w.answer("ok", local_date="2026-12-05").json()["status"] == "answered_ok"  # agenda antiga, ocorrência cancelled
     assert _types(engine) == ["ok"]
 
 

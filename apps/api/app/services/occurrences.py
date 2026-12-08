@@ -47,22 +47,29 @@ def latest_checkin_schedule(session: Session, elder_id: uuid.UUID) -> Schedule |
     ).first()
 
 
-def current_or_next_schedule(session: Session, elder_id: uuid.UUID, on_date: date) -> Schedule | None:
-    """A agenda que vale hoje ou, se ainda não começou (criada depois do horário), a próxima."""
-    active = active_schedules(session, elder_id, on_date)
-    if active:
-        return active[0]
+def upcoming_schedule(session: Session, elder_id: uuid.UUID, on_date: date) -> Schedule | None:
+    """A versão mais recente que só começa depois de `on_date` (D20: a troca vale a partir de amanhã).
+
+    Ignora versões substituídas antes de começar (`valid_until < valid_from`): nunca valeram.
+    """
     return session.exec(
         select(Schedule)
         .where(
             Schedule.elder_id == elder_id,
             Schedule.kind == "checkin",
             Schedule.valid_from > on_date,
-            # ignora versões substituídas antes de começar (valid_until < valid_from): nunca valeram
             or_(Schedule.valid_until == None, Schedule.valid_until >= Schedule.valid_from),  # noqa: E711
         )
-        .order_by(Schedule.valid_from)
+        .order_by(Schedule.valid_from.desc(), Schedule.created_at.desc())
     ).first()
+
+
+def current_or_next_schedule(session: Session, elder_id: uuid.UUID, on_date: date) -> Schedule | None:
+    """A agenda que vale hoje ou, se ainda não começou (criada depois do horário), a próxima."""
+    active = active_schedules(session, elder_id, on_date)
+    if active:
+        return active[0]
+    return upcoming_schedule(session, elder_id, on_date)
 
 
 def find_pause(session: Session, elder_id: uuid.UUID, instant: datetime) -> Pause | None:
@@ -188,8 +195,8 @@ def apply_answer(
     """Aplica 👍/👎 vindo do celular. Idempotente por client_event_id.
 
     D17: nenhuma resposta do idoso é recusada e nenhum 👎 se perde. Só a agenda de outro idoso dá 404.
-    A agenda pode já não valer no dia (a família trocou o horário enquanto o alarme tocava): a
-    ocorrência é criada se preciso e respondida na mesma transação. O pior estado vence: 👎 depois
+    A agenda pode já não valer no dia (o celular não recebeu a troca de horário e tocou no horário
+    antigo, D20): a ocorrência é criada se preciso e respondida na mesma transação. O pior estado vence: 👎 depois
     de 👍 vira `answered_not_ok`; depois de `answered_not_ok` nada muda (a família já foi avisada).
     """
     prior = session.exec(
@@ -298,32 +305,27 @@ def replace_checkin_schedule(
 ) -> Schedule:
     """Muda horário/dias SEM editar a agenda antiga: encerra e cria uma nova versão.
 
+    D20: toda troca vale a partir do dia seguinte e o bom dia de hoje não muda, nem com o alarme
+    tocando: o idoso nunca é surpreendido por algo que não sabia que tinha que fazer, e sem push de
+    sincronização o celular pode não saber da troca a tempo. Para mudar só hoje existe a folga.
+    A única exceção é a primeira agenda do idoso (ainda não há nada a mudar): vale hoje se o
+    horário ainda não passou e hoje está em `days_of_week`.
+
     Invariante: em qualquer data vale no máximo uma agenda de check-in por idoso, e só a
     versão mais recente tem `superseded_by IS NULL`. Em agendas existentes só `valid_until`
-    e `superseded_by` mudam (D12).
+    e `superseded_by` mudam (D12, D16).
     """
     today = local_date_of(now, elder.timezone)
-    new_due_today = compute_due_at(today, local_time, elder.timezone)
 
     # A versão a substituir é a mais recente, mesmo que ainda nem tenha começado a valer.
     latest = latest_checkin_schedule(session, elder.id)
 
-    # "A mudança vale já hoje?" olha a ocorrência de hoje da versão que vale hoje (não a da mais
-    # recente): se hoje já foi respondido, a nova versão não pode criar um segundo check-in hoje.
-    applying_today = next(iter(active_schedules(session, elder.id, today)), None)
-    todays_occ = None
-    if applying_today is not None:
-        todays_occ = session.exec(
-            select(Occurrence).where(Occurrence.schedule_id == applying_today.id, Occurrence.local_date == today)
-        ).first()
-
-    # Vale já hoje só se hoje ainda não foi respondido e o novo horário ainda não passou.
-    start_today = (
-        (todays_occ is None or todays_occ.status == "pending")
-        and new_due_today > now
-        and sun0(today) in days_of_week
-    )
-    valid_from = today if start_today else today + timedelta(days=1)
+    if latest is None:
+        first_due_today = compute_due_at(today, local_time, elder.timezone)
+        start_today = first_due_today > now and sun0(today) in days_of_week
+        valid_from = today if start_today else today + timedelta(days=1)
+    else:
+        valid_from = today + timedelta(days=1)
 
     new = Schedule(
         elder_id=elder.id,
