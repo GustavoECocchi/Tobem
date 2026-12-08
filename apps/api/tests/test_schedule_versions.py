@@ -373,24 +373,41 @@ def test_answered_today_then_two_changes_never_creates_a_second_checkin_today(cl
     assert [str(o.schedule_id) for o in _occurrences(engine, "2026-12-05") if o.status == "pending"] == [second["id"]]
 
 
-def test_change_before_the_first_version_starts_replaces_it(client, engine):
-    """Idoso criado depois do horário (1ª versão só vale amanhã): trocar hoje não deixa as duas ativas."""
+@pytest.mark.parametrize(
+    "new_time, valid_from, due_today",
+    [
+        ("10:00", "2026-12-04", at(13, 0)),  # D24: nenhum bom dia começou e 10:00 ainda não passou: vale hoje
+        ("06:30", "2026-12-05", None),  # já passou: vale amanhã, como uma primeira hora
+    ],
+)
+def test_change_before_the_first_version_starts_replaces_it(client, engine, new_time, valid_from, due_today):
+    """Idoso criado depois do horário (1ª versão só vale amanhã): corrigir hoje não deixa as duas ativas e segue
+    a regra da primeira vez (D24), porque nenhum bom dia começou."""
     w = World(client, "07:00")  # 08:00 agora: a 1ª versão começa amanhã
     w.pair()
     first_id = w.schedule_id
-    second = _change_time(client, w, "10:00")
-    assert second["valid_from"] == "2026-12-05"
+    _worker(engine)  # cria a ocorrência de amanhã da 1ª versão
+    assert _status_by_schedule(engine, "2026-12-05") == {first_id: "pending"}
+
+    second = _change_time(client, w, new_time)
+    assert second["valid_from"] == valid_from
     _worker(engine)
 
     _assert_one_schedule_per_date(engine, w)
     first = next(r for r in _schedules(engine, w) if str(r.id) == first_id)
     assert first.valid_until < first.valid_from  # D16: a 1ª versão nunca valeu
-    assert _occurrences(engine, "2026-12-04") == []  # hoje não há nada a cobrar
-    assert w.today()["status"] == "not_scheduled"
-    assert _status_by_schedule(engine, "2026-12-05") == {second["id"]: "pending"}
-    assert _device_times(client, w) == ["10:00"]  # nenhuma vale hoje: o celular recebe a de amanhã
+    assert _status_by_schedule(engine, "2026-12-05") == {first_id: "cancelled", second["id"]: "pending"}
+    if due_today is None:
+        assert _occurrences(engine, "2026-12-04") == []  # hoje não há nada a cobrar
+        assert w.today()["status"] == "not_scheduled"
+        assert _device_times(client, w) == [new_time]  # nenhuma vale hoje: o celular recebe a de amanhã
+    else:
+        (today,) = _occurrences(engine, "2026-12-04")
+        assert today.due_at == due_today and today.status == "pending" and str(today.schedule_id) == second["id"]
+        assert w.today()["status"] == "pending"
+        assert _device_times(client, w) == [new_time]  # hoje só vale a nova
     clock.freeze(at(11, 0, day=5))
-    assert _device_times(client, w) == ["10:00"]
+    assert _device_times(client, w) == [new_time]
 
 
 def test_family_sees_latest_version_when_older_ones_never_started(client, engine):

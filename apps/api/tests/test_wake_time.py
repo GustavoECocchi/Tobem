@@ -10,7 +10,13 @@ from app.services import alerts, occurrences
 from app.worker import run_once
 
 from .helpers import FakeSender, World, at, dev, fam
-from .test_schedule_versions import _assert_one_schedule_per_date, _occurrences, _schedules, _worker
+from .test_schedule_versions import (
+    _assert_one_schedule_per_date,
+    _occurrences,
+    _schedules,
+    _status_by_schedule,
+    _worker,
+)
 
 ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 
@@ -129,13 +135,88 @@ def test_change_from_the_phone_starts_tomorrow_and_tells_the_family(client, engi
     assert push["body"] == "O bom dia de hoje não muda."
 
 
-def test_change_when_the_first_schedule_has_not_started_is_still_a_change(client, engine):
-    """Já havia agenda (que só começa amanhã): o aviso é de troca, não de primeira hora."""
-    w = World(client, "07:00")
+def test_correcting_the_first_time_before_any_good_morning_starts_today_if_not_passed(client, engine):
+    """D24: 08:00, ele escolhe 7h30 (já passou: vale amanhã) e corrige para 9h: nenhum bom dia começou, então
+    a 9h segue a regra da primeira vez e vale hoje; o aviso é o de primeira hora, não o de troca."""
+    w = World(client, None, name="Maria")
     w.pair()
-    w.set_wake_time("10:00")
-    (push,) = _pushes(engine, "wake_time_set")
-    assert push["title"] == "A partir de amanhã, Maria vai acordar às 10h"
+    assert w.set_pronoun("she").status_code == 200
+    first = w.set_wake_time("07:30").json()
+    assert first["valid_from"] == "2026-12-05"
+    (first_push,) = _pushes(engine, "wake_time_set")  # o worker cria a ocorrência de amanhã e envia o 1º aviso
+    assert (first_push["title"], first_push["body"]) == (
+        "Amanhã a Maria vai acordar às 7h30",
+        "É o primeiro bom dia com o Tobem.",
+    )
+    (tomorrow_first,) = _occurrences(engine, "2026-12-05")
+    assert tomorrow_first.due_at == at(10, 30, day=5) and tomorrow_first.status == "pending"
+
+    r = w.set_wake_time("09:00")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["valid_from"] == "2026-12-04" and body["changed"] is True
+
+    (second_push,) = _pushes(engine, "wake_time_set")  # só o aviso novo: o 1º já foi enviado
+    assert (second_push["title"], second_push["body"]) == (
+        "Hoje a Maria vai acordar às 9h",
+        "É o primeiro bom dia com o Tobem.",
+    )
+    assert sorted(a.payload["variant"] for a in _alerts(engine, "wake_time_set")) == ["first_today", "first_tomorrow"]
+
+    (today,) = _occurrences(engine, "2026-12-04")  # hoje há uma única ocorrência, às 09:00
+    assert today.due_at == at(12, 0) and today.status == "pending" and str(today.schedule_id) == body["id"]
+    tomorrow = _status_by_schedule(engine, "2026-12-05")
+    assert tomorrow == {first["id"]: "cancelled", body["id"]: "pending"}
+
+    first_schedule = next(x for x in _schedules(engine, w) if str(x.id) == first["id"])
+    assert first_schedule.valid_until < first_schedule.valid_from  # D16: a 1ª versão nunca valeu
+    _assert_one_schedule_per_date(engine, w)
+    detail = _detail(client, w)
+    assert detail["checkin_time"] == "09:00" and detail["scheduled_change"] is None
+    assert [(x["local_time"], x["valid_from"]) for x in _device_schedule(client, w)["schedules"]] == [
+        ("09:00", "2026-12-04")
+    ]
+
+
+def test_correcting_the_first_time_to_an_hour_that_has_passed_starts_tomorrow_as_a_first_time(client, engine):
+    """D24: 08:00, "07:30" e depois "07:45": as duas já passaram. A 2ª vale amanhã e o aviso é o de primeira
+    hora ("Amanhã… É o primeiro bom dia"), não o de troca ("O bom dia de hoje não muda.")."""
+    w = World(client, None)
+    w.pair()
+    first = w.set_wake_time("07:30").json()
+    second = w.set_wake_time("07:45").json()
+    assert second["valid_from"] == "2026-12-05" and second["changed"] is True and second["id"] != first["id"]
+
+    pushes = _pushes(engine, "wake_time_set")
+    assert sorted((p["title"], p["body"]) for p in pushes) == [
+        ("Amanhã Maria vai acordar às 7h30", "É o primeiro bom dia com o Tobem."),
+        ("Amanhã Maria vai acordar às 7h45", "É o primeiro bom dia com o Tobem."),
+    ]
+    assert [a.payload["variant"] for a in _alerts(engine, "wake_time_set")] == ["first_tomorrow", "first_tomorrow"]
+    assert _occurrences(engine, "2026-12-04") == []
+    assert [(x["local_time"], x["valid_from"]) for x in _device_schedule(client, w)["schedules"]] == [
+        ("07:45", "2026-12-05")
+    ]
+    _assert_one_schedule_per_date(engine, w)
+
+
+def test_once_there_is_a_good_morning_today_a_correction_follows_d20(client, engine):
+    """Guarda de regressão: com um bom dia valendo hoje ("09:00"), "09:30" é troca (D20): vale amanhã."""
+    w = World(client, None)
+    w.pair()
+    assert w.set_wake_time("09:00").json()["valid_from"] == "2026-12-04"
+    body = w.set_wake_time("09:30").json()
+    assert body["valid_from"] == "2026-12-05" and body["changed"] is True
+
+    pushes = _pushes(engine, "wake_time_set")
+    assert sorted((p["title"], p["body"]) for p in pushes) == [
+        ("A partir de amanhã, Maria vai acordar às 9h30", "O bom dia de hoje não muda."),
+        ("Hoje Maria vai acordar às 9h", "É o primeiro bom dia com o Tobem."),
+    ]
+    detail = _detail(client, w)
+    assert detail["checkin_time"] == "09:00"
+    assert detail["scheduled_change"] == {"checkin_time": "09:30", "days_of_week": ALL_DAYS, "valid_from": "2026-12-05"}
+    _assert_one_schedule_per_date(engine, w)
 
 
 def test_change_of_days_only_is_a_change(client, engine):

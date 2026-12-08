@@ -331,8 +331,10 @@ def replace_checkin_schedule(
     D20: toda troca vale a partir do dia seguinte e o bom dia de hoje não muda, nem com o alarme
     tocando: o idoso nunca é surpreendido por algo que não sabia que tinha que fazer, e sem push de
     sincronização o celular pode não saber da troca a tempo. Para mudar só hoje existe a folga.
-    A única exceção é a primeira hora escolhida pelo idoso (ainda não há nada a mudar): vale hoje se o
-    horário ainda não passou e hoje está em `days_of_week`.
+    A exceção (D21, D24) é enquanto nenhuma versão vale hoje, isto é, nenhum bom dia começou: a primeira
+    hora e as correções dela seguem a regra da primeira vez, porque ainda não há nada a mudar. A hora vale
+    hoje se o horário ainda não passou e hoje está em `days_of_week`; senão, amanhã. Depois que uma versão
+    vale hoje, toda troca segue a D20.
 
     Invariante: em qualquer data vale no máximo uma agenda de check-in por idoso, e só a
     versão mais recente tem `superseded_by IS NULL`. Em agendas existentes só `valid_until`
@@ -345,7 +347,9 @@ def replace_checkin_schedule(
     # A versão a substituir é a mais recente, mesmo que ainda nem tenha começado a valer.
     latest = latest_checkin_schedule(session, elder.id)
 
-    if latest is None:
+    # Nenhuma versão vale hoje só antes do primeiro bom dia: as versões nunca são apagadas e cada troca
+    # encerra a anterior no dia de antes da nova (D16). `active_schedules` ignora `days_of_week`, e é o certo.
+    if not active_schedules(session, elder.id, today):
         first_due_today = compute_due_at(today, local_time, elder.timezone)
         start_today = first_due_today > now and sun0(today) in days_of_week
         valid_from = today if start_today else today + timedelta(days=1)
@@ -394,9 +398,11 @@ def set_wake_time(
     """O idoso escolhe ou muda, pelo celular, a hora em que acorda (D21). Devolve `(agenda, mudou)`.
 
     Idempotente (regra 3 do CLAUDE.md): se a versão mais recente já tem o mesmo horário e os mesmos dias,
-    não cria versão nem alerta e devolve `(mais_recente, False)`. Senão cria a nova versão (a primeira vale
-    hoje se o horário ainda não passou; as trocas, a partir de amanhã, D20) e avisa a família com
-    `wake_time_set`, cujo `payload` traz a hora já falada e a variante do texto.
+    não cria versão nem alerta e devolve `(mais_recente, False)`. Senão cria a nova versão e avisa a família
+    com `wake_time_set`, cujo `payload` traz a hora já falada e a variante do texto. Enquanto nenhum bom dia
+    começou (nenhuma versão vale hoje), a hora vale hoje se ainda não passou, mesmo sendo uma correção (D24),
+    e o aviso é o de primeira hora (`first_today` ou `first_tomorrow`); com um bom dia valendo hoje, a troca
+    vale a partir de amanhã (D20) e o aviso é `change`.
     """
     elder = session.get(Elder, device.elder_id)
     days = sorted(set(days_of_week))
@@ -404,12 +410,14 @@ def set_wake_time(
     if latest is not None and latest.local_time == local_time and sorted(latest.days_of_week) == days:
         return latest, False
 
+    today = local_date_of(now, elder.timezone)
+    had_good_morning_today = bool(active_schedules(session, elder.id, today))  # o estado de antes da versão nova
     schedule = replace_checkin_schedule(
         session, elder, local_time=local_time, days_of_week=days, device_id=device.id, now=now
     )
-    if latest is not None:
+    if had_good_morning_today:
         variant = "change"
-    elif schedule.valid_from == local_date_of(now, elder.timezone):
+    elif schedule.valid_from == today:
         variant = "first_today"
     else:
         variant = "first_tomorrow"
