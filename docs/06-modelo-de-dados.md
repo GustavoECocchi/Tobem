@@ -48,6 +48,7 @@ create table elders (
   max_device_retries   int  not null default 2,
   server_grace_min     int  not null default 35,
   early_window_min     int  not null default 180,
+  pronoun              text check (pronoun in ('she','he')),  -- D23: 'she' (a Maria), 'he' (o João); nulo = só o nome
   created_by           uuid not null references profiles(id),
   created_at           timestamptz not null default now()
 );
@@ -98,8 +99,12 @@ create table schedules (
   valid_until   date,                                        -- null = sem fim
   payload       jsonb not null default '{}',                 -- v2: remédio, dose etc.
   superseded_by uuid references schedules(id),
-  created_by    uuid not null references profiles(id),
-  created_at    timestamptz not null default now()
+  created_by        uuid references profiles(id),            -- familiar; na v1 quem cria a agenda é o celular (D21)
+  created_by_device uuid references devices(id),             -- celular do idoso: quem escolhe a hora (D21)
+  created_at    timestamptz not null default now(),
+  constraint schedules_created_by_one check (                -- exatamente um dos dois
+    (created_by is not null and created_by_device is null)
+    or (created_by is null and created_by_device is not null))
 );
 
 create table occurrences (
@@ -155,7 +160,7 @@ create table alerts (
   occurrence_id      uuid references occurrences(id) on delete cascade,
   type               text not null check (type in
                      ('not_ok','no_answer','late_answer','permission_lost','device_silent','acknowledged',
-                      'ok','device_ready')),
+                      'ok','device_ready','wake_time_set')),
   recipient_user_id  uuid not null references profiles(id),
   channel            text not null default 'push' check (channel in ('push','whatsapp')),
   payload            jsonb not null default '{}',

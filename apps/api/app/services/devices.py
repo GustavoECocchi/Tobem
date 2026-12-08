@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.models import Consent, Device, Elder
+from app.models import Consent, Device, Elder, Schedule
 from app.services import alerts
 
 
@@ -50,6 +50,10 @@ def register_consent(
 
     Devolve True se foi o primeiro. Reenviar o consentimento guarda o registro, mas não avisa de novo:
     `create_alerts` só evita duplicata com `occurrence_id`, e o `device_ready` não tem.
+
+    O corpo do aviso depende de o idoso já ter agenda (D21): sem agenda ("no_schedule", o caso comum) ainda
+    falta ele escolher a hora; com agenda ("has_schedule", celular trocado) o bom dia segue no próximo horário.
+    A variante é decidida agora e fica no `payload`.
     """
     first = ready_since(session, device) is None
     session.add(
@@ -64,5 +68,14 @@ def register_consent(
     )
     session.flush()
     if first:
-        alerts.create_alerts(session, session.get(Elder, device.elder_id), "device_ready", now)
+        has_schedule = session.exec(
+            select(Schedule.id).where(Schedule.elder_id == device.elder_id, Schedule.kind == "checkin").limit(1)
+        ).first()
+        alerts.create_alerts(
+            session,
+            session.get(Elder, device.elder_id),
+            "device_ready",
+            now,
+            payload={"variant": "has_schedule" if has_schedule else "no_schedule"},
+        )
     return first

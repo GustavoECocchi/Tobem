@@ -4,7 +4,7 @@
 
 | Parâmetro | Padrão | Onde vive |
 |---|---|---|
-| Horário do check-in | 09:00 local | `schedules.local_time` |
+| Horário do check-in | a hora em que o idoso acorda, escolhida por ele (D21); sem padrão | `schedules.local_time` |
 | Intervalo entre tentativas no celular | 10 min | `elders.retry_interval_min` |
 | Tentativas extras no celular | 2 | `elders.max_device_retries` |
 | Prazo do servidor (horário + X) | 35 min | `elders.server_grace_min` |
@@ -72,12 +72,12 @@ Só `answered_not_ok` é final. Os demais estados (`answered_ok`, `skipped`, `ca
 
 Regras:
 - Só o **worker** move `pending → no_answer`.
-- **Nenhuma resposta do idoso é recusada (D17).** Só a agenda de outro idoso dá 404. A agenda pode já não valer no dia (o celular não recebeu a troca de horário e tocou no horário antigo; exemplo ajustado pela D20): a ocorrência é criada se preciso e respondida na mesma transação.
+- **Nenhuma resposta do idoso é recusada (D17).** Só a agenda de outro idoso dá 404. A agenda pode já não valer no dia (ex.: o celular com uma agenda desatualizada): a ocorrência é criada se preciso e respondida na mesma transação.
 - Resposta a uma ocorrência `pending`, `no_answer`, `skipped` ou `cancelled` move para `answered_*`; vinda de `no_answer`, também preenche `late_answer_at`.
 - **O pior estado vence.** 👎 depois de 👍 (novo `client_event_id`) vira `answered_not_ok` e avisa. Qualquer resposta depois de `answered_not_ok`, e 👍 depois de 👍, não muda nada nem cria alerta; o evento é registrado em `device_events`. O mesmo `client_event_id` é sempre idempotente.
 - **Toda resposta aplicada avisa a família (D18), com um único alerta:** 👎 de qualquer estado → `not_ok` (vindo de `no_answer`, não gera `late_answer` junto); 👍 vindo de `no_answer` → `late_answer`; 👍 dos demais estados → `ok`.
 - **Sem celular pronto, ninguém é cobrado (D19).** O worker não cria ocorrência sem celular pronto nem com `due_at` anterior ao "pronto desde"; e uma ocorrência `pending` que não tinha celular pronto no `due_at` (celular revogado ou trocado depois do horário) vira `cancelled` no prazo, sem alerta.
-- **A troca de horário ou de dias vale a partir do dia seguinte (D20).** O bom dia de hoje não muda, nem com o alarme tocando: a ocorrência de hoje não é tocada, e só a de amanhã da versão antiga, se o worker já a criou, é cancelada. Para mudar só hoje, a folga, que vale na hora. A primeira agenda do idoso vale hoje se o horário ainda não passou. O celular recebe a versão de hoje e a de amanhã em `GET /device/schedule`, e o painel mostra o horário de hoje e a troca marcada (`scheduled_change`).
+- **A troca de horário ou de dias vale a partir do dia seguinte (D20).** O bom dia de hoje não muda, nem com o alarme tocando: a ocorrência de hoje não é tocada, e só a de amanhã da versão antiga, se o worker já a criou, é cancelada. Para mudar só hoje, a folga, que vale na hora. Enquanto nenhuma versão vale hoje (nenhum bom dia começou), a hora escolhida pelo idoso, a primeira ou uma correção dela, vale hoje se o horário ainda não passou (D21, D24). O celular recebe a versão de hoje e a de amanhã em `GET /device/schedule`, e o painel mostra o horário de hoje e a troca marcada (`scheduled_change`).
 - O reconhecimento ("Estou cuidando disso") não muda o status; preenche `acknowledged_by/at`.
 
 ## Identidade da ocorrência (importante)
@@ -117,13 +117,16 @@ flowchart TD
     F --> G[Tela de consentimento do idoso]
     G --> H{Aceitou?}
     H -- não --> X[Explica que sem aceite não funciona; volta]
-    H -- sim --> I[Checklist de permissões]
+    H -- sim --> Q[Questionário: como a família se refere ao idoso e a hora em que ele acorda - RF-09]
+    Q --> I[Checklist de permissões]
     I --> J[Treino: segurar 👍 duas vezes]
     J --> K[Sincroniza agenda e agenda o próximo alarme]
     K --> L[Familiar vê 'Tudo pronto ✅' no painel]
 ```
 
-**Celular pronto (D19).** O aceite do termo é o que deixa o celular pronto: "pronto desde" é o horário do servidor em que o primeiro aceite chegou. Nesse momento a família recebe o aviso `device_ready` ("O celular de Maria está pronto ✅. O bom dia começa no próximo horário."), uma vez por dispositivo. Até lá o painel mostra `awaiting_device` e nada é cobrado. Se o celular ficar pronto depois do horário de hoje, o primeiro bom dia é o de amanhã.
+**Celular pronto (D19).** O aceite do termo é o que deixa o celular pronto: "pronto desde" é o horário do servidor em que o primeiro aceite chegou. Nesse momento a família recebe o aviso `device_ready` ("O celular de Maria está pronto ✅"), uma vez por dispositivo. O corpo depende de o idoso já ter agenda, decidido nesse primeiro aceite e guardado no `payload`: sem agenda (o caso comum), "Falta escolher a hora em que Maria acorda."; com agenda (celular trocado), "O bom dia começa no próximo horário." Até lá o painel mostra `awaiting_device` e nada é cobrado. Se o celular ficar pronto depois do horário de hoje, o primeiro bom dia é o de amanhã.
+
+**Questionário (RF-09, D21, D23).** Logo depois do termo, o celular pergunta ao idoso como a família se refere a ele (`PATCH /device/elder`, primeiro, para o aviso seguinte já sair com o artigo certo) e a que horas ele acorda (`PUT /device/checkin-schedule`). Antes da resposta o idoso não tem agenda: o painel mostra `checkin_time: null`, o `GET /device/schedule` devolve `schedules: []` (é por aí que o app sabe que precisa perguntar) e nada é cobrado. A primeira hora, e as correções dela antes do primeiro bom dia, valem hoje se ainda não passaram (D24); depois, as trocas seguem a D20. Repetir a mesma hora não muda nada nem avisa de novo.
 
 ## Verificação diária do dispositivo
 
@@ -150,5 +153,8 @@ Canais do Android (D18): **alertas** (prioridade alta) para `not_ok`, `no_answer
 | `late_answer` | 👍 vindo de `no_answer` | avisos | "{nome} respondeu 👍. Recebido às {hora}. O bom dia chegou com atraso." |
 | `permission_lost` | heartbeat com permissão crítica desligada | alertas | "O alarme de {nome} pode não tocar: {permissão} foi desligada." |
 | `device_silent` | 26 h sem sinal | alertas | "Não recebemos sinal do celular de {nome} desde {data/hora}." |
-| `device_ready` | 1º consentimento de um dispositivo | avisos | "O celular de {nome} está pronto ✅. O bom dia começa no próximo horário." |
+| `device_ready` | 1º consentimento de um dispositivo | avisos | "O celular de {nome} está pronto ✅." Corpo sem agenda: "Falta escolher a hora em que {referência} acorda."; com agenda (celular trocado): "O bom dia começa no próximo horário." |
+| `wake_time_set` | o idoso escolheu ou mudou a hora em que acorda (D21). `first_today`/`first_tomorrow`: ainda não há bom dia hoje (a primeira hora ou uma correção dela, D24); `change`: já há bom dia hoje | avisos | `first_today`: "Hoje {referência} vai acordar às 7h30. É o primeiro bom dia com o Tobem." · `first_tomorrow`: "Amanhã {referência} vai acordar às 7h30. É o primeiro bom dia com o Tobem." · `change`: "A partir de amanhã, {referência} vai acordar às 7h30. O bom dia de hoje não muda." |
 | `acknowledged` | membro assumiu | avisos | "{membro} está cuidando disso." |
+
+**Como o aviso se refere ao idoso (D23).** `{referência}` é "a Maria" (`elders.pronoun = she`), "o João" (`he`) ou só "Maria" (nulo, o padrão): o artigo depende do gênero e o app nunca o deduz pelo nome, só vale o que o idoso escolheu. Cada alerta guarda o pronome do momento em que nasceu, então uma escolha nova vale só para os avisos criados depois. A hora nos avisos novos é falada: "7h", "7h30", "0h05", "12h" (os avisos antigos mantêm "9:02"). O corpo do `not_ok` usa o pronome: "Ligue agora para saber como ela está." (`she`), "…como ele está." (`he`) ou "…como Maria está." (nulo). Os outros avisos continuam só com o nome, sem artigo ("Maria deu bom dia 👍").

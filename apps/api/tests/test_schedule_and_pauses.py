@@ -15,11 +15,8 @@ def _schedules(engine) -> list[Schedule]:
 
 def test_changing_time_creates_new_version_and_keeps_history(client, engine):
     w = World(client, "09:00")
-    r = client.put(
-        f"/v1/family/elders/{w.elder_id}/checkin-schedule",
-        json={"local_time": "10:30"},
-        headers=fam(w.ana),
-    )
+    w.pair()
+    r = w.set_wake_time("10:30")
     assert r.status_code == 200
     old, new = sorted(_schedules(engine), key=lambda s: s.local_time)
     assert old.local_time.strftime("%H:%M") == "09:00"  # a antiga NÃO foi editada
@@ -34,11 +31,8 @@ def test_changing_time_creates_new_version_and_keeps_history(client, engine):
 @pytest.mark.parametrize("new_time", ["10:30", "07:00"])  # agora são 08:00: um ainda não passou, o outro já passou
 def test_change_always_starts_tomorrow(client, engine, new_time):
     w = World(client, "09:00")
-    r = client.put(
-        f"/v1/family/elders/{w.elder_id}/checkin-schedule",
-        json={"local_time": new_time},
-        headers=fam(w.ana),
-    )
+    w.pair()
+    r = w.set_wake_time(new_time)
     assert r.json()["valid_from"] == "2026-12-05"
     old = next(s for s in _schedules(engine) if s.local_time.strftime("%H:%M") == "09:00")
     assert str(old.valid_until) == "2026-12-04"  # a antiga ainda vale hoje
@@ -49,7 +43,7 @@ def test_change_keeps_todays_pending_occurrence_of_old_version(client, engine):
     w.pair()
     with Session(engine) as s:
         run_once(s, FakeSender())  # materializa hoje e amanhã às 09:00
-    client.put(f"/v1/family/elders/{w.elder_id}/checkin-schedule", json={"local_time": "10:30"}, headers=fam(w.ana))
+    assert w.set_wake_time("10:30").status_code == 200
 
     def statuses(local_date: str) -> list[str]:
         with Session(engine) as s:
@@ -68,11 +62,7 @@ def test_days_of_week_respected(client, engine):
     # a nova começa amanhã (sábado) e não cobra sábado nem domingo.
     w = World(client)
     w.pair()
-    r = client.put(
-        f"/v1/family/elders/{w.elder_id}/checkin-schedule",
-        json={"local_time": "09:00", "days_of_week": [1, 2, 3, 4]},
-        headers=fam(w.ana),
-    )
+    r = w.set_wake_time("09:00", days_of_week=[1, 2, 3, 4])
     assert r.json()["valid_from"] == "2026-12-05"
     clock.freeze(at(11, 0, day=5))  # sábado, 08:00 em São Paulo
     with Session(engine) as s:

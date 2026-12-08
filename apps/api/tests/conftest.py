@@ -41,5 +41,6 @@ def client(engine) -> Iterator[TestClient]:
             yield s
 
     application.dependency_overrides[get_session] = _session
+    application.state.test_engine = engine  # o `World` cria a primeira agenda direto pelo serviço
     with TestClient(application) as c:
         yield c

@@ -9,7 +9,7 @@ import httpx
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
-from app.i18n import PUSH
+from app.i18n import PUSH, name_ref, subject_ref
 from app.models import Alert, Elder, ElderMember, Profile
 
 log = logging.getLogger("tobem.alerts")
@@ -97,7 +97,7 @@ def create_alerts(
                 occurrence_id=occurrence_id,
                 type=alert_type,
                 recipient_user_id=member.user_id,
-                payload={**(payload or {}), "elder_name": elder.display_name},
+                payload={**(payload or {}), "elder_name": elder.display_name, "pronoun": elder.pronoun},
                 created_at=now,
             )
         )
@@ -107,10 +107,21 @@ def create_alerts(
 
 
 def render_push(alert: Alert) -> tuple[str, str]:
-    title_tpl, body_tpl = PUSH[alert.type]
+    """Título e corpo do push. A variante e o pronome vêm do `payload`, gravados quando o alerta nasceu.
+
+    Alerta antigo, sem variante: usa a primeira do tipo. Variante desconhecida também cai nela: um texto
+    errado é melhor que uma exceção, que travaria o envio de todos os alertas da fila.
+    """
+    variants = PUSH[alert.type]
     p = alert.payload
+    title_tpl, body_tpl = variants.get(p.get("variant", ""), next(iter(variants.values())))
+    name = p.get("elder_name", "Seu familiar")
+    pronoun = p.get("pronoun")
     values = {
-        "name": p.get("elder_name", "Seu familiar"),
+        "name": name,
+        "ref": name_ref(name, pronoun),
+        "subject": subject_ref(name, pronoun),
+        "time": p.get("wake_time", ""),
         "last_seen": p.get("last_seen_local") or "sem registro",
         "battery": f"{p['battery_pct']}%" if p.get("battery_pct") is not None else "desconhecida",
         "hours": p.get("hours", get_settings().device_silent_hours),

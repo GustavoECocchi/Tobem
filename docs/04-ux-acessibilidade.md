@@ -81,7 +81,7 @@ Com o leitor de tela ativo, o gesto de segurar fica difícil. Nesse caso:
 1. **Painel:** um cartão por idoso com estado de hoje (✅ ⏳ 🟡 🆘 ⚠️), hora da resposta, saúde do celular (último sinal, bateria, permissões).
 2. **Alertas:** lista com ação "Estou cuidando disso" e "Ligar".
 3. **Reagir:** emojis rápidos + mensagem curta (80 caracteres).
-4. **Horário e folga:** horário do check-in; pausar por período.
+4. **Horário e folga:** ver a hora em que o idoso acorda e a troca marcada; pausar por período.
 5. **Pessoas:** convidar membros; ligar/desligar alertas por membro.
 6. **Instalação:** gerar código de pareamento; ver checklist de permissões do celular do idoso.
 
@@ -90,6 +90,7 @@ Com o leitor de tela ativo, o gesto de segurar fica difícil. Nesse caso:
 - Carinhoso, adulto, sem infantilizar ("Bom dia, Maria!", nunca "Vovozinha").
 - Nunca culpa nem cobrança ("Você esqueceu!" ❌ → nenhum texto para o idoso quando não responde).
 - Para a família: direto e calmo ("Maria ainda não deu bom dia", nunca "ALERTA DE EMERGÊNCIA").
+- Com o idoso (D22): nenhum texto cobra, dá ordem ou faz o idoso se sentir vigiado, preso ou controlado (nunca "Seu bom dia será às…"). Os textos confirmam o que ele escolheu.
 
 ## Checklist de acessibilidade (telas do idoso)
 
