@@ -72,11 +72,12 @@ Só `answered_not_ok` é final. Os demais estados (`answered_ok`, `skipped`, `ca
 
 Regras:
 - Só o **worker** move `pending → no_answer`.
-- **Nenhuma resposta do idoso é recusada (D17).** Só a agenda de outro idoso dá 404. A agenda pode já não valer no dia (a família trocou o horário enquanto o alarme tocava): a ocorrência é criada se preciso e respondida na mesma transação.
+- **Nenhuma resposta do idoso é recusada (D17).** Só a agenda de outro idoso dá 404. A agenda pode já não valer no dia (o celular não recebeu a troca de horário e tocou no horário antigo; exemplo ajustado pela D20): a ocorrência é criada se preciso e respondida na mesma transação.
 - Resposta a uma ocorrência `pending`, `no_answer`, `skipped` ou `cancelled` move para `answered_*`; vinda de `no_answer`, também preenche `late_answer_at`.
 - **O pior estado vence.** 👎 depois de 👍 (novo `client_event_id`) vira `answered_not_ok` e avisa. Qualquer resposta depois de `answered_not_ok`, e 👍 depois de 👍, não muda nada nem cria alerta; o evento é registrado em `device_events`. O mesmo `client_event_id` é sempre idempotente.
 - **Toda resposta aplicada avisa a família (D18), com um único alerta:** 👎 de qualquer estado → `not_ok` (vindo de `no_answer`, não gera `late_answer` junto); 👍 vindo de `no_answer` → `late_answer`; 👍 dos demais estados → `ok`.
 - **Sem celular pronto, ninguém é cobrado (D19).** O worker não cria ocorrência sem celular pronto nem com `due_at` anterior ao "pronto desde"; e uma ocorrência `pending` que não tinha celular pronto no `due_at` (celular revogado ou trocado depois do horário) vira `cancelled` no prazo, sem alerta.
+- **A troca de horário ou de dias vale a partir do dia seguinte (D20).** O bom dia de hoje não muda, nem com o alarme tocando: a ocorrência de hoje não é tocada, e só a de amanhã da versão antiga, se o worker já a criou, é cancelada. Para mudar só hoje, a folga, que vale na hora. A primeira agenda do idoso vale hoje se o horário ainda não passou. O celular recebe a versão de hoje e a de amanhã em `GET /device/schedule`, e o painel mostra o horário de hoje e a troca marcada (`scheduled_change`).
 - O reconhecimento ("Estou cuidando disso") não muda o status; preenche `acknowledged_by/at`.
 
 ## Identidade da ocorrência (importante)

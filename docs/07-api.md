@@ -14,12 +14,12 @@ Toda escrita do dispositivo é **idempotente**.
 |---|---|---|
 | POST | `/family/profile` | Cria/atualiza perfil (nome, telefone) |
 | PUT | `/family/push-token` | Registra token de push do familiar |
-| POST | `/family/elders` | Cria idoso (+ agenda de check-in inicial) |
+| POST | `/family/elders` | Cria idoso (+ agenda de check-in inicial, que vale hoje se o horário ainda não passou) |
 | GET | `/family/elders` | Lista idosos do usuário com estado de hoje |
-| GET | `/family/elders/{elder_id}` | Detalhe: estado de hoje, saúde do dispositivo, configurações |
+| GET | `/family/elders/{elder_id}` | Detalhe: horário de hoje, troca marcada, estado de hoje, saúde do dispositivo, configurações |
 | PATCH | `/family/elders/{elder_id}` | Nome, fuso, tempos (só admin) |
 | POST | `/family/elders/{elder_id}/pairing-codes` | Gera código de pareamento (só admin) |
-| PUT | `/family/elders/{elder_id}/checkin-schedule` | Muda horário/dias (cria nova versão da agenda) |
+| PUT | `/family/elders/{elder_id}/checkin-schedule` | Muda horário/dias (cria nova versão da agenda, que vale a partir de amanhã; D20) |
 | POST | `/family/elders/{elder_id}/pauses` | Cria folga por período |
 | DELETE | `/family/elders/{elder_id}/pauses/{pause_id}` | Cancela folga |
 | GET | `/family/elders/{elder_id}/occurrences?from=&to=` | Histórico |
@@ -38,12 +38,26 @@ Toda escrita do dispositivo é **idempotente**.
 { "id": "…", "display_name": "Maria", "checkin_schedule_id": "…", "device": null }
 ```
 
+### Exemplo: `PUT /family/elders/{id}/checkin-schedule`
+
+```json
+// request (days_of_week é opcional: padrão, todos os dias)
+{ "local_time": "08:30", "days_of_week": [0,1,2,3,4,5,6] }
+// 200
+{ "id": "…", "local_time": "08:30", "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05" }
+```
+
+D20: a nova versão vale sempre a partir de amanhã (`valid_from`), mesmo que o novo horário ainda não tenha passado hoje e mesmo com o alarme de hoje tocando. O bom dia de hoje não muda; só a ocorrência de amanhã da versão antiga, se já existir, é cancelada. Para mudar só hoje, use a folga. Duas trocas no mesmo dia: só a última vale amanhã (D16).
+
 ### Exemplo: `GET /family/elders/{id}`
 
 ```json
 {
   "id": "…",
   "display_name": "Maria",
+  "checkin_time": "09:00",     // o de hoje (ou o próximo, se nenhum vale hoje)
+  "days_of_week": [0,1,2,3,4,5,6],
+  "scheduled_change": { "checkin_time": "08:30", "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05" },
   "today": {
     "local_date": "2026-12-04",
     "status": "answered_ok",
@@ -61,6 +75,8 @@ Toda escrita do dispositivo é **idempotente**.
 }
 ```
 
+`scheduled_change` é a troca marcada: a versão mais recente da agenda quando ela só começa depois de hoje e já há uma versão valendo hoje (D20); senão `null`. A lista `GET /family/elders` traz o mesmo campo.
+
 `today.status`: `awaiting_device` (sem celular pronto: ainda não conectou, não aceitou o termo ou foi desconectado; nada é cobrado, D19), `not_scheduled` (nenhum bom dia hoje, inclusive quando o celular ficou pronto depois do horário de hoje), `scheduled` (ocorrência ainda não criada), `pending`, `answered_ok`, `answered_not_ok`, `no_answer`, `skipped`, `cancelled`. O 👎 do dia, de qualquer versão da agenda, aparece no card mesmo sem celular pronto; sem celular pronto, `answered_ok` e `no_answer` de hoje também continuam visíveis.
 
 ## Dispositivo
@@ -69,7 +85,7 @@ Toda escrita do dispositivo é **idempotente**.
 |---|---|---|
 | POST | `/device/pair` | Troca código por `device_token` (sem auth) |
 | POST | `/device/consent` | Registra aceite do idoso; o 1º aceite do dispositivo deixa o celular pronto e avisa a família (`device_ready`) |
-| GET | `/device/schedule` | Agendas ativas, folgas e parâmetros (com `ETag`) |
+| GET | `/device/schedule` | Agendas que valem hoje e a que começa amanhã (D20), folgas e parâmetros (com `ETag`) |
 | POST | `/device/answers` | Envia resposta 👍/👎 |
 | POST | `/device/pauses` | Idoso ativa folga do dia |
 | POST | `/device/events` | Lote de eventos |
@@ -94,15 +110,20 @@ Toda escrita do dispositivo é **idempotente**.
   "elder": { "display_name": "Maria", "timezone": "America/Sao_Paulo" },
   "params": { "retry_interval_min": 10, "max_device_retries": 2, "early_window_min": 180 },
   "schedules": [
+    // a versão de hoje (encerrada hoje por uma troca) e a que começa amanhã (D20)
     { "id": "…", "kind": "checkin", "title": "Bom dia", "local_time": "09:00",
-      "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-04", "valid_until": null }
+      "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-01", "valid_until": "2026-12-04" },
+    { "id": "…", "kind": "checkin", "title": "Bom dia", "local_time": "08:30",
+      "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05", "valid_until": null }
   ],
   "pauses": [ { "id": "…", "starts_at": "…", "ends_at": "…" } ],
   "answered": [ { "schedule_id": "…", "local_date": "2026-12-04", "status": "answered_ok" } ]
 }
 ```
 
-O campo `answered` deixa o celular cancelar alarmes já respondidos (ex.: resposta dada em outro momento).
+`schedules` traz as versões que valem hoje e, quando há troca marcada, a versão que começa depois de hoje (no máximo uma, a mais recente), para o celular agendar também o alarme de amanhã. Versões que nunca valeram (substituídas antes de começar, D16) não vêm. Sem nenhuma versão valendo hoje (1ª agenda criada depois do horário), vem só a que começa amanhã.
+
+O campo `answered` deixa o celular cancelar alarmes já respondidos (ex.: resposta dada em outro momento); só considera hoje.
 
 ### `POST /device/answers`
 
