@@ -8,7 +8,7 @@ from app.models import Alert, DeviceEvent
 from app.worker import run_once
 
 from .helpers import FakeSender, World, at, fam
-from .test_schedule_versions import _change_time, _no_answer_alerts, _occurrences, _worker
+from .test_schedule_versions import _no_answer_alerts, _occurrences, _phone_misses_the_change, _status_by_schedule, _worker
 
 
 def _alerts(engine, alert_type: str) -> list[Alert]:
@@ -21,24 +21,26 @@ def _events(engine, event_id: uuid.UUID) -> list[DeviceEvent]:
         return list(s.exec(select(DeviceEvent).where(DeviceEvent.client_event_id == event_id)).all())
 
 
+TOMORROW = "2026-12-05"
+
+
 def _old_schedule_statuses(engine, w: World, local_date: str = "2026-12-04") -> list[str]:
     return [o.status for o in _occurrences(engine, local_date) if str(o.schedule_id) == w.schedule_id]
 
 
-def test_not_ok_after_family_changed_time_while_ringing_still_alerts(client, engine):
-    """Alarme das 09:00 tocando; às 09:05 a família troca para 11:00; o idoso segura 👎 na agenda antiga."""
+def test_not_ok_from_a_phone_that_missed_the_change_still_alerts(client, engine):
+    """Hoje a família troca para 11:00 (vale amanhã), mas o celular não recebeu a troca. Amanhã às 09:05 o
+    alarme antigo toca e o idoso segura 👎 na agenda antiga, cuja ocorrência de amanhã foi cancelada."""
     w = World(client, "09:00")
-    w.pair()
-    _worker(engine)  # materializa a ocorrência das 09:00
-    clock.freeze(at(12, 5))  # 09:05 em São Paulo
-    _change_time(client, w, "11:00")
-    assert _old_schedule_statuses(engine, w) == ["cancelled"]  # a troca cancelou a ocorrência de hoje
+    _phone_misses_the_change(client, engine, w)
+    assert _old_schedule_statuses(engine, w, TOMORROW) == ["cancelled"]  # a troca cancelou a de amanhã
 
-    r = w.answer("not_ok")  # a agenda das 09:00 já não vale hoje, mas o 👎 não pode se perder
+    r = w.answer("not_ok", local_date=TOMORROW)  # a agenda das 09:00 já não vale amanhã, mas o 👎 não pode se perder
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "answered_not_ok"
-    assert _old_schedule_statuses(engine, w) == ["answered_not_ok"]
+    assert _old_schedule_statuses(engine, w, TOMORROW) == ["answered_not_ok"]
     assert len(_alerts(engine, "not_ok")) == 1
+    assert w.today()["status"] == "answered_not_ok"  # o card de "hoje" (já é amanhã) mostra o 🆘
 
     sender = FakeSender()
     with Session(engine) as s:
@@ -47,30 +49,28 @@ def test_not_ok_after_family_changed_time_while_ringing_still_alerts(client, eng
 
 
 def test_answer_for_a_schedule_that_no_longer_applies_creates_the_occurrence_and_answers_it(client, engine):
-    """Sem ocorrência no banco (o worker nem rodou), a resposta cria e responde na mesma transação."""
+    """Sem ocorrência de amanhã no banco (o worker nem rodou), a resposta cria e responde na mesma transação."""
     w = World(client, "09:00")
-    w.pair()
-    _change_time(client, w, "11:00")
-    assert _occurrences(engine, "2026-12-04") == []
+    new = _phone_misses_the_change(client, engine, w, materialize=False)
+    assert _occurrences(engine, TOMORROW) == []
 
-    r = w.answer("not_ok")
+    r = w.answer("not_ok", local_date=TOMORROW)
     assert r.status_code == 200, r.text
-    assert _old_schedule_statuses(engine, w) == ["answered_not_ok"]  # nunca fica pending
+    assert _old_schedule_statuses(engine, w, TOMORROW) == ["answered_not_ok"]  # nunca fica pending
     assert len(_alerts(engine, "not_ok")) == 1
 
-    clock.freeze(at(12, 40))  # passou o prazo das 09:00 (09:35), não o das 11:00
+    clock.freeze(at(12, 40, day=5))  # passou o prazo das 09:00 (09:35), não o das 11:00
     _worker(engine)
     assert _no_answer_alerts(engine) == []
-    assert _old_schedule_statuses(engine, w) == ["answered_not_ok"]
+    assert _status_by_schedule(engine, TOMORROW) == {w.schedule_id: "answered_not_ok", new["id"]: "pending"}
 
 
 def test_ok_for_a_schedule_that_no_longer_applies_is_accepted(client, engine):
     w = World(client, "09:00")
-    w.pair()
-    _change_time(client, w, "11:00")
-    r = w.answer("ok")
+    _phone_misses_the_change(client, engine, w, materialize=False)
+    r = w.answer("ok", local_date=TOMORROW)
     assert r.status_code == 200, r.text
-    assert _old_schedule_statuses(engine, w) == ["answered_ok"]
+    assert _old_schedule_statuses(engine, w, TOMORROW) == ["answered_ok"]
 
 
 def test_answer_for_another_elders_schedule_is_not_found(client):
