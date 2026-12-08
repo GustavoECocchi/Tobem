@@ -115,7 +115,7 @@ def render_push(alert: Alert) -> tuple[str, str]:
         "battery": f"{p['battery_pct']}%" if p.get("battery_pct") is not None else "desconhecida",
         "hours": p.get("hours", get_settings().device_silent_hours),
         "who": p.get("who", "Alguém da família"),
-        "answered": p.get("answered_local") or "horário não informado",
+        "received": p.get("received_local") or "horário não informado",
     }
     return title_tpl.format(**values), body_tpl.format(**values)
 

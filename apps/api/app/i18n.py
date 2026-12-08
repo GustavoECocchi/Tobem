@@ -6,7 +6,7 @@ PUSH = {
         "{name} não respondeu o bom dia",
         "Último sinal do celular: {last_seen}. Bateria: {battery}.",
     ),
-    "late_answer": ("{name} respondeu agora", "O bom dia chegou com atraso."),
+    "late_answer": ("{name} respondeu 👍", "Recebido às {received}. O bom dia chegou com atraso."),
     "permission_lost": (
         "O celular de {name} perdeu uma permissão",
         "Abra o Tobem para ver o que precisa ser ajustado.",
@@ -16,6 +16,6 @@ PUSH = {
         "Faz mais de {hours} horas que o celular não dá sinal.",
     ),
     "acknowledged": ("{who} está cuidando disso", "Sobre o bom dia de {name}."),
-    "ok": ("{name} deu bom dia 👍", "Às {answered}."),
+    "ok": ("{name} deu bom dia 👍", "Às {received}."),
     "device_ready": ("O celular de {name} está pronto ✅", "O bom dia começa no próximo horário."),
 }

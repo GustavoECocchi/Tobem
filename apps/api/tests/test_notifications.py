@@ -36,7 +36,7 @@ def _escalate(client, engine, w: World) -> None:
     assert w.today()["status"] == "no_answer"
 
 
-def test_ok_answer_notifies_family_with_the_local_time(client, engine):
+def test_ok_answer_notifies_family_with_the_server_local_time(client, engine):
     w = World(client)
     w.pair()
     _worker(engine)
@@ -44,7 +44,7 @@ def test_ok_answer_notifies_family_with_the_local_time(client, engine):
     assert w.answer("ok").json()["status"] == "answered_ok"
     assert _types(engine) == ["ok"]
     with Session(engine) as s:
-        assert s.exec(select(Alert).where(Alert.type == "ok")).one().payload["answered_local"] == "09:02"
+        assert s.exec(select(Alert).where(Alert.type == "ok")).one().payload["received_local"] == "09:02"
 
     sender = FakeSender()
     with Session(engine) as s:
@@ -54,6 +54,38 @@ def test_ok_answer_notifies_family_with_the_local_time(client, engine):
     assert pushes[0]["title"] == "Maria deu bom dia 👍"
     assert pushes[0]["body"] == "Às 09:02."
     assert pushes[0]["token"] == "ExponentPushToken[ana]"
+    assert pushes[0]["urgent"] is False
+
+
+def test_ok_push_uses_the_server_clock_not_the_phone_clock(client, engine):
+    """O celular diz 08:15 (relógio errado); o servidor recebe às 09:02: o push diz 09:02 (docs/03, "Sem internet")."""
+    w = World(client)
+    w.pair()
+    _worker(engine)
+    clock.freeze(at(12, 2))  # 09:02 em São Paulo
+    r = w.answer("ok", answered_at=at(11, 15).isoformat())  # 08:15 no relógio do celular
+    assert r.json()["status"] == "answered_ok"
+    sender = FakeSender()
+    with Session(engine) as s:
+        run_once(s, sender)
+    pushes = [m for m in sender.sent if m["data"]["type"] == "ok"]
+    assert [m["body"] for m in pushes] == ["Às 09:02."]
+
+
+def test_late_answer_push_shows_the_server_time(client, engine):
+    w = World(client)
+    w.pair()
+    _escalate(client, engine, w)
+    clock.freeze(at(13, 0))  # 10:00 em São Paulo
+    r = w.answer("ok", answered_at=at(11, 0).isoformat())  # 08:00 no relógio do celular
+    assert r.json()["late"] is True
+    sender = FakeSender()
+    with Session(engine) as s:
+        run_once(s, sender)
+    pushes = [m for m in sender.sent if m["data"]["type"] == "late_answer"]
+    assert len(pushes) == 1
+    assert pushes[0]["title"] == "Maria respondeu 👍"
+    assert pushes[0]["body"] == "Recebido às 10:00. O bom dia chegou com atraso."
     assert pushes[0]["urgent"] is False
 
 
@@ -133,7 +165,7 @@ def test_other_types_use_the_avisos_channel_with_normal_priority(client, engine,
     w = World(client)
     w.pair()
     with Session(engine) as s:
-        s.add(Alert(elder_id=uuid.UUID(w.elder_id), type=alert_type, recipient_user_id=w.ana, payload={"answered_local": "09:02"}))
+        s.add(Alert(elder_id=uuid.UUID(w.elder_id), type=alert_type, recipient_user_id=w.ana, payload={"received_local": "09:02"}))
         s.commit()
     sender = FakeSender()
     with Session(engine) as s:
@@ -156,7 +188,7 @@ def test_every_alert_type_has_push_text_that_renders(alert_type):
         elder_id=uuid.uuid4(),
         type=alert_type,
         recipient_user_id=uuid.uuid4(),
-        payload={"elder_name": "Maria", "answered_local": "09:02", "who": "Ana"},
+        payload={"elder_name": "Maria", "received_local": "09:02", "who": "Ana"},
     )
     title, body = alerts.render_push(alert)
     assert title and body and "{" not in title + body

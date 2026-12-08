@@ -101,7 +101,7 @@ Cada ocorrência é identificada por **`(schedule_id, local_date)`**. O celular 
 1. A resposta vai para a fila local (persistida) com `answered_at` do relógio do celular.
 2. O app tenta reenviar ao recuperar a conexão (e por trabalho periódico).
 3. Se o servidor já marcou `no_answer`, aplica a regra de resposta atrasada (RF-24).
-4. Para resistir a relógio errado no celular, o servidor guarda `answered_at` (do celular) e `received_at` (do servidor); o alerta para a família usa linguagem neutra: "respondeu 👍 (recebido às 9:41)".
+4. Para resistir a relógio errado no celular, o servidor guarda `answered_at` (do celular) e `received_at` (do servidor); o alerta para a família usa a hora do servidor (`received_at`, no fuso do idoso), nunca a do celular: "respondeu 👍. Recebido às 9:41."
 
 ## Pareamento e instalação
 
@@ -145,8 +145,8 @@ Canais do Android (D18): **alertas** (prioridade alta) para `not_ok`, `no_answer
 |---|---|---|---|
 | `not_ok` | 👎 aplicado, de qualquer estado | alertas | "{nome} disse que não está bem. Toque para ligar." |
 | `no_answer` | prazo vencido | alertas | "{nome} ainda não deu bom dia. Último sinal do celular: {hora}, bateria {n}%." |
-| `ok` | 👍 vindo de `pending`, `skipped` ou `cancelled` | avisos | "{nome} deu bom dia 👍. Às {hora}." |
-| `late_answer` | 👍 vindo de `no_answer` | avisos | "{nome} respondeu agora. O bom dia chegou com atraso." |
+| `ok` | 👍 vindo de `pending`, `skipped` ou `cancelled` | avisos | "{nome} deu bom dia 👍. Às {hora}." (hora de recebimento no servidor, no fuso do idoso) |
+| `late_answer` | 👍 vindo de `no_answer` | avisos | "{nome} respondeu 👍. Recebido às {hora}. O bom dia chegou com atraso." |
 | `permission_lost` | heartbeat com permissão crítica desligada | alertas | "O alarme de {nome} pode não tocar: {permissão} foi desligada." |
 | `device_silent` | 26 h sem sinal | alertas | "Não recebemos sinal do celular de {nome} desde {data/hora}." |
 | `device_ready` | 1º consentimento de um dispositivo | avisos | "O celular de {nome} está pronto ✅. O bom dia começa no próximo horário." |

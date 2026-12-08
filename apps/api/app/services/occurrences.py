@@ -216,7 +216,7 @@ def apply_answer(
         _record_answer(occ, ANSWERS[answer], answered_at, now, source, attempt)
         if late:
             occ.late_answer_at = now
-        _notify_answer(session, elder, occ, answer, late, answered_at, now)
+        _notify_answer(session, elder, occ, answer, late, now)
 
     session.add(occ)
     session.add(
@@ -234,27 +234,20 @@ def apply_answer(
     return _answer_result(session, device, occ, late=late)
 
 
-def _notify_answer(
-    session: Session, elder: Elder, occ: Occurrence, answer: str, late: bool, answered_at: datetime, now: datetime
-) -> None:
+def _notify_answer(session: Session, elder: Elder, occ: Occurrence, answer: str, late: bool, now: datetime) -> None:
     """D18: toda resposta aplicada avisa a família, com um único alerta por resposta.
 
     👎 (de qualquer estado) => `not_ok`; 👍 vindo de `no_answer` => `late_answer`; 👍 dos demais
     estados => `ok`. O 👎 atrasado não gera `late_answer` junto: o `not_ok` já diz tudo.
+    A hora dos avisos de 👍 é a do servidor (`now`, que vira `received_at`), nunca a do celular,
+    que pode estar errada (docs/03, "Sem internet").
     """
     if answer == "not_ok":
         alerts.create_alerts(session, elder, "not_ok", now, occurrence_id=occ.id)
-    elif late:
-        alerts.create_alerts(session, elder, "late_answer", now, occurrence_id=occ.id)
-    else:
-        alerts.create_alerts(
-            session,
-            elder,
-            "ok",
-            now,
-            occurrence_id=occ.id,
-            payload={"answered_local": alerts.local_hhmm(answered_at, elder.timezone)},
-        )
+        return
+    received = {"received_local": alerts.local_hhmm(now, elder.timezone)}
+    alert_type = "late_answer" if late else "ok"
+    alerts.create_alerts(session, elder, alert_type, now, occurrence_id=occ.id, payload=received)
 
 
 def _record_answer(occ: Occurrence, status: str, answered_at, now, source: str, attempt: int) -> None:
