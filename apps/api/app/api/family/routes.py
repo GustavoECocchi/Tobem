@@ -49,12 +49,22 @@ def _summary(session: Session, elder: Elder, now: datetime) -> dict:
     schedules = occurrences.active_schedules(session, elder.id, today)
     pause = _active_pause(session, elder.id, now)
     current = occurrences.current_or_next_schedule(session, elder.id, today)
+    change = occurrences.scheduled_change(session, elder.id, today)
     return {
         "id": elder.id,
         "display_name": elder.display_name,
         "timezone": elder.timezone,
         "checkin_time": current.local_time.strftime("%H:%M") if current else None,
         "days_of_week": current.days_of_week if current else [],
+        "scheduled_change": (
+            {
+                "checkin_time": change.local_time.strftime("%H:%M"),
+                "days_of_week": change.days_of_week,
+                "valid_from": change.valid_from,
+            }
+            if change
+            else None
+        ),
         "today": occurrences.today_state(session, elder, now),
         "pause": {"id": pause.id, "starts_at": pause.starts_at, "ends_at": pause.ends_at} if pause else None,
         "device": health.compute_health(device, bool(schedules)),

@@ -72,6 +72,14 @@ def current_or_next_schedule(session: Session, elder_id: uuid.UUID, on_date: dat
     return upcoming_schedule(session, elder_id, on_date)
 
 
+def scheduled_change(session: Session, elder_id: uuid.UUID, on_date: date) -> Schedule | None:
+    """A troca marcada para depois de hoje: a versão que começa depois de hoje, desde que já haja
+    uma valendo hoje. Sem nenhuma valendo hoje (1ª agenda que só começa amanhã) não é uma troca."""
+    if not active_schedules(session, elder_id, on_date):
+        return None
+    return upcoming_schedule(session, elder_id, on_date)
+
+
 def find_pause(session: Session, elder_id: uuid.UUID, instant: datetime) -> Pause | None:
     return session.exec(
         select(Pause).where(
