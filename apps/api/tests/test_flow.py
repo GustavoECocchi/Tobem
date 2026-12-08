@@ -31,10 +31,11 @@ def test_not_ok_alerts_family_immediately(client, engine):
     sender = FakeSender()
     with Session(engine) as s:
         run_once(s, sender)
-    assert len(sender.sent) == 1
-    assert "Maria disse que não está bem" in sender.sent[0]["title"]
-    assert sender.sent[0]["token"] == "ExponentPushToken[ana]"
-    assert sender.sent[0]["urgent"] is True
+    pushes = [m for m in sender.sent if m["data"]["type"] == "not_ok"]
+    assert len(pushes) == 1
+    assert "Maria disse que não está bem" in pushes[0]["title"]
+    assert pushes[0]["token"] == "ExponentPushToken[ana]"
+    assert pushes[0]["urgent"] is True
 
 
 def test_answer_is_idempotent(client, engine):
@@ -58,12 +59,17 @@ def test_answer_before_worker_creates_occurrence(client, engine):
         assert len(s.exec(select(Occurrence)).all()) == 1
 
 
-def test_second_answer_with_new_event_is_ignored(client):
+def test_second_ok_with_new_event_changes_nothing_but_is_recorded(client, engine):
+    # D17: só o 👎 muda uma ocorrência já respondida (ver tests/test_answer_rules.py).
     w = World(client)
     w.pair()
     w.answer("ok")
-    r = w.answer("not_ok")  # já respondida: não vira 👎
+    second = uuid.uuid4()
+    r = w.answer("ok", event_id=second)
     assert r.json()["status"] == "answered_ok"
+    with Session(engine) as s:
+        (event,) = s.exec(select(DeviceEvent).where(DeviceEvent.client_event_id == second)).all()
+        assert event.payload["applied"] is False
 
 
 def test_no_answer_escalates_once_then_late_answer(client, engine):
@@ -82,8 +88,9 @@ def test_no_answer_escalates_once_then_late_answer(client, engine):
         assert run_once(s, sender)["escalated"] == 0  # rodar de novo não duplica
         assert len(s.exec(select(Alert).where(Alert.type == "no_answer")).all()) == 1
     assert w.today()["status"] == "no_answer"
-    assert len(sender.sent) == 1
-    assert "não respondeu o bom dia" in sender.sent[0]["title"]
+    pushes = [m for m in sender.sent if m["data"]["type"] == "no_answer"]
+    assert len(pushes) == 1
+    assert "não respondeu o bom dia" in pushes[0]["title"]
 
     clock.freeze(at(13, 0))
     r = w.answer("ok").json()

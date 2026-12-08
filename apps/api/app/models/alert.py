@@ -7,7 +7,17 @@ from sqlmodel import Field, SQLModel
 from app.core.clock import utcnow
 from app.core.types import JSONType, UTCDateTime
 
-ALERT_TYPES = ("not_ok", "no_answer", "late_answer", "permission_lost", "device_silent", "acknowledged")
+ALERT_TYPES = (
+    "not_ok",
+    "no_answer",
+    "late_answer",
+    "permission_lost",
+    "device_silent",
+    "acknowledged",
+    "ok",
+    "device_ready",
+)
+_ALERT_TYPES_SQL = ",".join(f"'{t}'" for t in ALERT_TYPES)
 
 
 class Alert(SQLModel, table=True):
@@ -16,7 +26,7 @@ class Alert(SQLModel, table=True):
         # evita alerta duplicado da mesma ocorrência para a mesma pessoa
         UniqueConstraint("occurrence_id", "type", "recipient_user_id"),
         CheckConstraint(
-            "type in ('not_ok','no_answer','late_answer','permission_lost','device_silent','acknowledged')",
+            f"type in ({_ALERT_TYPES_SQL})",
             name="alerts_type",
         ),
         Index(

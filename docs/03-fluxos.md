@@ -28,12 +28,12 @@ sequenceDiagram
     alt Segurou 👍
         I->>S: POST /device/answers (ok)
         S->>S: status=answered_ok
-        S-->>F: (sem notificação; aparece ✅ no painel)
+        S-->>F: push "Maria deu bom dia 👍. Às 09:02." (canal "avisos") e ✅ no painel
         I->>I: mostra "Bom dia enviado ✓" + reação da família
     else Segurou 👎
         I->>S: POST /device/answers (not_ok)
         S->>S: status=answered_not_ok
-        S->>F: push URGENTE "Maria disse que não está bem" [Ligar]
+        S->>F: push URGENTE "Maria disse que não está bem" [Ligar] (canal "alertas")
         I->>I: mostra "Avisamos Ana e João" [Ligar Ana] [Ligar 192]
     else Fechou/ignorou sem responder
         I->>I: reagenda alarme +10 min (até 2x)
@@ -55,20 +55,28 @@ stateDiagram-v2
     pending --> no_answer: prazo vencido (worker)
     pending --> skipped: folga ativada depois
     pending --> cancelled: agenda trocada ou removida
+    pending --> cancelled: sem celular pronto no horário
     skipped --> cancelled: agenda trocada
     skipped --> pending: folga cancelada (prazo não vencido)
+    skipped --> answered_ok: 👍 em dia de folga
+    skipped --> answered_not_ok: 👎 em dia de folga
+    cancelled --> answered_ok: 👍 de agenda trocada
+    cancelled --> answered_not_ok: 👎 de agenda trocada
     no_answer --> answered_ok: 👍 atrasado (late_answer_at)
     no_answer --> answered_not_ok: 👎 atrasado (late_answer_at)
-    answered_ok --> [*]
+    answered_ok --> answered_not_ok: 👎 depois do 👍
     answered_not_ok --> [*]
-    skipped --> [*]
-    cancelled --> [*]
 ```
+
+Só `answered_not_ok` é final. Os demais estados (`answered_ok`, `skipped`, `cancelled`, `no_answer`) ficam como estão quando o dia passa sem nova resposta.
 
 Regras:
 - Só o **worker** move `pending → no_answer`.
-- Uma resposta que chega para uma ocorrência `no_answer` move para `answered_*`, preenche `late_answer_at` e dispara o alerta `late_answer` para a família.
-- `answered_*` é final: uma segunda resposta para a mesma ocorrência é ignorada (idempotência), mas registrada em `device_events`.
+- **Nenhuma resposta do idoso é recusada (D17).** Só a agenda de outro idoso dá 404. A agenda pode já não valer no dia (a família trocou o horário enquanto o alarme tocava): a ocorrência é criada se preciso e respondida na mesma transação.
+- Resposta a uma ocorrência `pending`, `no_answer`, `skipped` ou `cancelled` move para `answered_*`; vinda de `no_answer`, também preenche `late_answer_at`.
+- **O pior estado vence.** 👎 depois de 👍 (novo `client_event_id`) vira `answered_not_ok` e avisa. Qualquer resposta depois de `answered_not_ok`, e 👍 depois de 👍, não muda nada nem cria alerta; o evento é registrado em `device_events`. O mesmo `client_event_id` é sempre idempotente.
+- **Toda resposta aplicada avisa a família (D18), com um único alerta:** 👎 de qualquer estado → `not_ok` (vindo de `no_answer`, não gera `late_answer` junto); 👍 vindo de `no_answer` → `late_answer`; 👍 dos demais estados → `ok`.
+- **Sem celular pronto, ninguém é cobrado (D19).** O worker não cria ocorrência sem celular pronto nem com `due_at` anterior ao "pronto desde"; e uma ocorrência `pending` que não tinha celular pronto no `due_at` (celular revogado ou trocado depois do horário) vira `cancelled` no prazo, sem alerta.
 - O reconhecimento ("Estou cuidando disso") não muda o status; preenche `acknowledged_by/at`.
 
 ## Identidade da ocorrência (importante)
@@ -93,7 +101,7 @@ Cada ocorrência é identificada por **`(schedule_id, local_date)`**. O celular 
 1. A resposta vai para a fila local (persistida) com `answered_at` do relógio do celular.
 2. O app tenta reenviar ao recuperar a conexão (e por trabalho periódico).
 3. Se o servidor já marcou `no_answer`, aplica a regra de resposta atrasada (RF-24).
-4. Para resistir a relógio errado no celular, o servidor guarda `answered_at` (do celular) e `received_at` (do servidor); o alerta para a família usa linguagem neutra: "respondeu 👍 (recebido às 9:41)".
+4. Para resistir a relógio errado no celular, o servidor guarda `answered_at` (do celular) e `received_at` (do servidor); o alerta para a família usa a hora do servidor (`received_at`, no fuso do idoso), nunca a do celular: "respondeu 👍. Recebido às 9:41."
 
 ## Pareamento e instalação
 
@@ -114,6 +122,8 @@ flowchart TD
     K --> L[Familiar vê 'Tudo pronto ✅' no painel]
 ```
 
+**Celular pronto (D19).** O aceite do termo é o que deixa o celular pronto: "pronto desde" é o horário do servidor em que o primeiro aceite chegou. Nesse momento a família recebe o aviso `device_ready` ("O celular de Maria está pronto ✅. O bom dia começa no próximo horário."), uma vez por dispositivo. Até lá o painel mostra `awaiting_device` e nada é cobrado. Se o celular ficar pronto depois do horário de hoje, o primeiro bom dia é o de amanhã.
+
 ## Verificação diária do dispositivo
 
 ```mermaid
@@ -129,11 +139,15 @@ flowchart LR
 
 ## Alertas para a família (catálogo)
 
-| Tipo | Quando | Prioridade | Texto base |
+Canais do Android (D18): **alertas** (prioridade alta) para `not_ok`, `no_answer`, `device_silent` e `permission_lost`; **avisos** (prioridade normal) para os demais. Assim o familiar pode silenciar os avisos sem perder os alertas.
+
+| Tipo | Quando | Canal | Texto base |
 |---|---|---|---|
-| `not_ok` | 👎 recebido | Urgente | "{nome} disse que não está bem. Toque para ligar." |
-| `no_answer` | prazo vencido | Alta | "{nome} ainda não deu bom dia. Último sinal do celular: {hora}, bateria {n}%." |
-| `late_answer` | resposta após `no_answer` | Normal | "{nome} respondeu {emoji} (recebido às {hora})." |
-| `permission_lost` | heartbeat com permissão crítica desligada | Normal | "O alarme de {nome} pode não tocar: {permissão} foi desligada." |
-| `device_silent` | 26 h sem sinal | Normal | "Não recebemos sinal do celular de {nome} desde {data/hora}." |
-| `acknowledged` | membro assumiu | Normal | "{membro} está cuidando disso." |
+| `not_ok` | 👎 aplicado, de qualquer estado | alertas | "{nome} disse que não está bem. Toque para ligar." |
+| `no_answer` | prazo vencido | alertas | "{nome} ainda não deu bom dia. Último sinal do celular: {hora}, bateria {n}%." |
+| `ok` | 👍 vindo de `pending`, `skipped` ou `cancelled` | avisos | "{nome} deu bom dia 👍. Às {hora}." (hora de recebimento no servidor, no fuso do idoso) |
+| `late_answer` | 👍 vindo de `no_answer` | avisos | "{nome} respondeu 👍. Recebido às {hora}. O bom dia chegou com atraso." |
+| `permission_lost` | heartbeat com permissão crítica desligada | alertas | "O alarme de {nome} pode não tocar: {permissão} foi desligada." |
+| `device_silent` | 26 h sem sinal | alertas | "Não recebemos sinal do celular de {nome} desde {data/hora}." |
+| `device_ready` | 1º consentimento de um dispositivo | avisos | "O celular de {nome} está pronto ✅. O bom dia começa no próximo horário." |
+| `acknowledged` | membro assumiu | avisos | "{membro} está cuidando disso." |

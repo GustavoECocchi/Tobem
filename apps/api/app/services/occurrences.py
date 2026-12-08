@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from app.core.errors import DomainError
 from app.models import Device, DeviceEvent, Elder, Occurrence, Pause, Reaction, Schedule
-from app.services import alerts
+from app.services import alerts, devices
 from app.services.occurrence_time import compute_deadline, compute_due_at, local_date_of
 
 ANSWERS = {"ok": "answered_ok", "not_ok": "answered_not_ok"}
@@ -100,17 +100,24 @@ def ensure_occurrence(
 
 
 def materialize(session: Session, now: datetime) -> int:
-    """Worker, etapa 1: cria as ocorrências de hoje e amanhã (hora local de cada idoso)."""
+    """Worker, etapa 1: cria as ocorrências de hoje e amanhã (hora local de cada idoso).
+
+    D19: sem celular pronto ninguém é cobrado. Não nasce ocorrência para idoso sem celular pronto,
+    nem com `due_at` anterior ao "pronto desde": ela nasceria já vencida e o worker avisaria "não
+    respondeu" logo depois de "o bom dia começa no próximo horário".
+    """
     created = 0
     elders = {e.id: e for e in session.exec(select(Elder)).all()}
+    ready = devices.ready_since_by_elder(session)
     schedules = session.exec(select(Schedule).where(Schedule.kind == "checkin")).all()
     for s in schedules:
         elder = elders.get(s.elder_id)
-        if elder is None:
+        since = ready.get(s.elder_id)
+        if elder is None or since is None:
             continue
         today = local_date_of(now, elder.timezone)
         for d in (today, today + timedelta(days=1)):
-            if schedule_applies(s, d):
+            if schedule_applies(s, d) and compute_due_at(d, s.local_time, elder.timezone) >= since:
                 _, was_created = ensure_occurrence(session, elder, s, d)
                 created += int(was_created)
     return created
@@ -122,6 +129,9 @@ def escalate_overdue(session: Session, now: datetime) -> int:
     Rede de segurança: se a agenda da ocorrência não vale mais na `local_date` dela (versão
     encerrada, dado antigo, bug futuro), a ocorrência é cancelada sem alerta e não conta como
     escalada. Nenhum caminho pode gerar "não respondeu" para uma versão que já não valia.
+
+    D19: o mesmo vale se, no horário da ocorrência, não havia celular pronto (celular revogado, ou
+    trocado depois do horário): cancelada, sem alerta, fora da contagem.
     """
     overdue = session.exec(
         select(Occurrence)
@@ -137,9 +147,12 @@ def escalate_overdue(session: Session, now: datetime) -> int:
             session.add(occ)
             continue
         elder = session.get(Elder, occ.elder_id)
-        device = session.exec(
-            select(Device).where(Device.elder_id == occ.elder_id, Device.revoked_at == None)  # noqa: E711
-        ).first()
+        device = devices.active_device(session, occ.elder_id)
+        since = devices.ready_since(session, device) if device is not None else None
+        if since is None or since > occ.due_at:
+            occ.status = "cancelled"
+            session.add(occ)
+            continue
         occ.status = "no_answer"
         occ.escalated_at = now
         session.add(occ)
@@ -150,8 +163,8 @@ def escalate_overdue(session: Session, now: datetime) -> int:
             now,
             occurrence_id=occ.id,
             payload={
-                "last_seen_local": alerts.local_hhmm(device.last_seen_at if device else None, elder.timezone),
-                "battery_pct": (device.last_health or {}).get("battery_pct") if device else None,
+                "last_seen_local": alerts.local_hhmm(device.last_seen_at, elder.timezone),
+                "battery_pct": (device.last_health or {}).get("battery_pct"),
             },
         )
         escalated += 1
@@ -172,7 +185,13 @@ def apply_answer(
     attempt: int,
     now: datetime,
 ) -> dict:
-    """Aplica 👍/👎 vindo do celular. Idempotente por client_event_id."""
+    """Aplica 👍/👎 vindo do celular. Idempotente por client_event_id.
+
+    D17: nenhuma resposta do idoso é recusada e nenhum 👎 se perde. Só a agenda de outro idoso dá 404.
+    A agenda pode já não valer no dia (a família trocou o horário enquanto o alarme tocava): a
+    ocorrência é criada se preciso e respondida na mesma transação. O pior estado vence: 👎 depois
+    de 👍 vira `answered_not_ok`; depois de `answered_not_ok` nada muda (a família já foi avisada).
+    """
     prior = session.exec(
         select(DeviceEvent).where(
             DeviceEvent.device_id == device.id, DeviceEvent.client_event_id == client_event_id
@@ -186,26 +205,18 @@ def apply_answer(
     if schedule is None or schedule.elder_id != device.elder_id:
         raise DomainError("not_found", "Agenda não encontrada.", 404)
     elder = session.get(Elder, device.elder_id)
-    if not schedule_applies(schedule, local_date):
-        raise DomainError("validation_error", "Esta agenda não vale para o dia informado.", 422)
 
     occ, _ = ensure_occurrence(session, elder, schedule, local_date)
-    new_status = ANSWERS[answer]
-    late = False
-    applied = True
+    previous = occ.status
+    late = previous == "no_answer"
+    # `answered_not_ok` é o estado final; 👍 sobre 👍 também não muda nada.
+    applied = not (previous == "answered_not_ok" or (previous == "answered_ok" and answer == "ok"))
 
-    if occ.status == "pending":
-        _record_answer(occ, new_status, answered_at, now, source, attempt)
-    elif occ.status == "no_answer":
-        _record_answer(occ, new_status, answered_at, now, source, attempt)
-        occ.late_answer_at = now
-        late = True
-        alerts.create_alerts(session, elder, "late_answer", now, occurrence_id=occ.id)
-    else:
-        applied = False  # já respondida, em folga ou cancelada: só registra o evento
-
-    if applied and answer == "not_ok":
-        alerts.create_alerts(session, elder, "not_ok", now, occurrence_id=occ.id)
+    if applied:
+        _record_answer(occ, ANSWERS[answer], answered_at, now, source, attempt)
+        if late:
+            occ.late_answer_at = now
+        _notify_answer(session, elder, occ, answer, late, now)
 
     session.add(occ)
     session.add(
@@ -221,6 +232,22 @@ def apply_answer(
     )
     session.flush()
     return _answer_result(session, device, occ, late=late)
+
+
+def _notify_answer(session: Session, elder: Elder, occ: Occurrence, answer: str, late: bool, now: datetime) -> None:
+    """D18: toda resposta aplicada avisa a família, com um único alerta por resposta.
+
+    👎 (de qualquer estado) => `not_ok`; 👍 vindo de `no_answer` => `late_answer`; 👍 dos demais
+    estados => `ok`. O 👎 atrasado não gera `late_answer` junto: o `not_ok` já diz tudo.
+    A hora dos avisos de 👍 é a do servidor (`now`, que vira `received_at`), nunca a do celular,
+    que pode estar errada (docs/03, "Sem internet").
+    """
+    if answer == "not_ok":
+        alerts.create_alerts(session, elder, "not_ok", now, occurrence_id=occ.id)
+        return
+    received = {"received_local": alerts.local_hhmm(now, elder.timezone)}
+    alert_type = "late_answer" if late else "ok"
+    alerts.create_alerts(session, elder, alert_type, now, occurrence_id=occ.id, payload=received)
 
 
 def _record_answer(occ: Occurrence, status: str, answered_at, now, source: str, attempt: int) -> None:
@@ -403,18 +430,7 @@ def cancel_pause(session: Session, pause: Pause, now: datetime) -> None:
     session.flush()
 
 
-def today_state(session: Session, elder: Elder, now: datetime) -> dict:
-    today = local_date_of(now, elder.timezone)
-    schedules = active_schedules(session, elder.id, today)
-    applicable = [s for s in schedules if schedule_applies(s, today)]
-    if not applicable:
-        return {"local_date": today, "status": "not_scheduled"}
-    occ = session.exec(
-        select(Occurrence).where(Occurrence.schedule_id == applicable[0].id, Occurrence.local_date == today)
-    ).first()
-    if occ is None:
-        due = compute_due_at(today, applicable[0].local_time, elder.timezone)
-        return {"local_date": today, "status": "scheduled", "due_at": due}
+def _occurrence_card(today: date, occ: Occurrence) -> dict:
     return {
         "local_date": today,
         "status": occ.status,
@@ -424,3 +440,39 @@ def today_state(session: Session, elder: Elder, now: datetime) -> dict:
         "source": occ.answer_source,
     }
 
+
+def today_state(session: Session, elder: Elder, now: datetime) -> dict:
+    """Card "hoje" do painel (RF-20). O que o idoso já respondeu hoje nunca fica escondido.
+
+    1. 👎 do dia, de qualquer versão da agenda, com ou sem celular pronto: vence tudo (D17).
+    2. Sem celular pronto (D19): o que já aconteceu hoje (`answered_ok`, `no_answer`) continua visível;
+       senão `awaiting_device`. `pending`, `skipped` e `cancelled` não contam: nada disso será cobrado.
+    3. Com celular pronto: a ocorrência da agenda de hoje, `scheduled` ou `not_scheduled`.
+    """
+    today = local_date_of(now, elder.timezone)
+    todays = session.exec(
+        select(Occurrence).where(Occurrence.elder_id == elder.id, Occurrence.local_date == today)
+    ).all()
+
+    not_ok = [o for o in todays if o.status == "answered_not_ok"]
+    if not_ok:
+        return _occurrence_card(today, min(not_ok, key=lambda o: o.answered_at or o.due_at))
+
+    since = devices.elder_ready_since(session, elder.id)
+    if since is None:
+        happened = [o for o in todays if o.status in ("answered_ok", "no_answer")]
+        if happened:
+            return _occurrence_card(today, max(happened, key=lambda o: o.due_at))
+        return {"local_date": today, "status": "awaiting_device"}  # D19: ainda não há celular pronto
+
+    schedules = active_schedules(session, elder.id, today)
+    applicable = [s for s in schedules if schedule_applies(s, today)]
+    if not applicable:
+        return {"local_date": today, "status": "not_scheduled"}
+    occ = next((o for o in todays if o.schedule_id == applicable[0].id), None)
+    if occ is None:
+        due = compute_due_at(today, applicable[0].local_time, elder.timezone)
+        if due < since:
+            return {"local_date": today, "status": "not_scheduled"}  # celular ficou pronto depois do horário
+        return {"local_date": today, "status": "scheduled", "due_at": due}
+    return _occurrence_card(today, occ)
