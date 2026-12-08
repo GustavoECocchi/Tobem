@@ -61,11 +61,12 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 
 **RF-24 — Resposta atrasada.** Se a resposta chegar depois do alerta (ex.: sem internet), a família recebe "Maria respondeu 👍. Recebido às 9:41. O bom dia chegou com atraso." A hora é a do servidor, no fuso do idoso (D18).
 
-**RF-33 — Aviso do bom dia.** Todo 👍 avisa a família, no canal "avisos" (prioridade normal): "Maria deu bom dia 👍. Às 9:02.", com a hora em que o servidor recebeu a resposta, no fuso do idoso, nunca a do celular (D18).
-
 **RF-25 — Reagir.** O familiar envia ❤️/👏/☀️ e uma mensagem de até 80 caracteres; o idoso vê na tela pós-👍 e na tela inicial.
 
 **RF-26 — Configurar horário.** O admin muda o horário do check-in; o celular do idoso recebe a nova agenda em até alguns minutos (push de sincronização) ou na próxima sincronização periódica.
+
+**RF-33 — Aviso do bom dia.** Todo 👍 avisa a família, no canal "avisos" (prioridade normal): "Maria deu bom dia 👍. Às 9:02.", com a hora em que o servidor recebeu a resposta, no fuso do idoso, nunca a do celular (D18).
+
 
 ## Saúde do dispositivo
 
