@@ -19,11 +19,8 @@ def _worker(engine) -> dict:
 
 
 def _change_time(client, w: World, local_time: str) -> dict:
-    r = client.put(
-        f"/v1/family/elders/{w.elder_id}/checkin-schedule",
-        json={"local_time": local_time},
-        headers=fam(w.ana),
-    )
+    """O idoso muda a hora pelo celular (D21): o celular precisa estar pareado e com o termo aceito."""
+    r = w.set_wake_time(local_time)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -74,11 +71,12 @@ def _device_times(client, w: World) -> list[str]:
     return [x["local_time"] for x in _device_schedule(client, w)["schedules"]]
 
 
-def _phone_misses_the_change(client, engine, w: World, *, new_time: str = "11:00", materialize: bool = True, answer_today: bool = True) -> dict:
-    """Cenário E (D17, D20): hoje às 08:00 a família troca o horário (vale a partir de amanhã), mas o celular
-    não recebeu a troca. Amanhã às 09:05 o alarme antigo toca. Devolve a nova versão; o relógio já está em
-    amanhã, 09:05. `materialize=False` não deixa nenhuma ocorrência no banco; `answer_today=False` deixa o
-    bom dia de hoje sem resposta (o chamador não pode rodar o worker depois, ou ele vira `no_answer`)."""
+def _phone_with_a_stale_schedule(client, engine, w: World, *, new_time: str = "11:00", materialize: bool = True, answer_today: bool = True) -> dict:
+    """Cenário E (D17, D20): hoje às 08:00 o idoso muda o horário (vale a partir de amanhã), mas o celular fica
+    com uma agenda desatualizada (ex.: uma troca que ele não sincronizou). Amanhã às 09:05 o alarme antigo toca.
+    Devolve a nova versão; o relógio já está em amanhã, 09:05. `materialize=False` não deixa nenhuma ocorrência
+    no banco; `answer_today=False` deixa o bom dia de hoje sem resposta (o chamador não pode rodar o worker
+    depois, ou ele vira `no_answer`)."""
     w.pair()
     if materialize:
         _worker(engine)  # materializa hoje e amanhã da agenda antiga
@@ -127,7 +125,7 @@ def test_change_before_the_time_keeps_todays_occurrence_and_starts_tomorrow(clie
 
 @pytest.mark.parametrize("answer", ["ok", "not_ok"])
 def test_change_while_the_alarm_rings_keeps_the_morning_check_in(client, engine, answer):
-    """09:05, o alarme das 09:00 tocando, a família troca para 11:00: 👍 e 👎 respondem a de hoje normalmente."""
+    """09:05, o alarme das 09:00 tocando, o idoso troca para 11:00: 👍 e 👎 respondem a de hoje normalmente."""
     w = World(client, "09:00")
     w.pair()
     old_id = w.schedule_id

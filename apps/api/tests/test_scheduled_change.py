@@ -45,11 +45,7 @@ def test_two_changes_show_only_the_last_as_the_scheduled_change(client):
 def test_change_of_days_only_is_also_a_scheduled_change(client):
     w = World(client, "09:00")
     w.pair()
-    r = client.put(
-        f"/v1/family/elders/{w.elder_id}/checkin-schedule",
-        json={"local_time": "09:00", "days_of_week": [1, 2, 3, 4]},
-        headers=fam(w.ana),
-    )
+    r = w.set_wake_time("09:00", days_of_week=[1, 2, 3, 4])
     assert r.status_code == 200, r.text
     detail = _detail(client, w)
     assert detail["days_of_week"] == ALL_DAYS  # hoje (sexta) ainda vale a agenda de todos os dias

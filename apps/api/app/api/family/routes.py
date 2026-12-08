@@ -18,7 +18,6 @@ from app.schemas.family import (
     ProfileIn,
     PushTokenIn,
     ReactionIn,
-    ScheduleIn,
 )
 from app.services import alerts, health, occurrences, pairing
 from app.services.occurrence_time import local_date_of
@@ -98,16 +97,8 @@ def create_elder(body: ElderCreate, user_id: uuid.UUID = Depends(current_user_id
     session.add(elder)
     session.flush()
     session.add(ElderMember(elder_id=elder.id, user_id=user_id, role="admin", receives_alerts=True))
-    schedule = occurrences.replace_checkin_schedule(
-        session, elder, local_time=body.checkin_time, days_of_week=occurrences.ALL_DAYS, user_id=user_id, now=now
-    )
-    session.commit()
-    return {
-        "id": elder.id,
-        "display_name": elder.display_name,
-        "checkin_schedule_id": schedule.id,
-        "device": None,
-    }
+    session.commit()  # sem agenda: a hora é o idoso quem escolhe, no celular dele (D21)
+    return {"id": elder.id, "display_name": elder.display_name, "device": None}
 
 
 @router.get("/elders")
@@ -148,21 +139,6 @@ def create_pairing_code(elder_id: uuid.UUID, user_id: uuid.UUID = Depends(curren
     row = pairing.create_code(session, elder, user_id, utcnow())
     session.commit()
     return {"code": row.code, "expires_at": row.expires_at}
-
-
-@router.put("/elders/{elder_id}/checkin-schedule")
-def put_checkin_schedule(elder_id: uuid.UUID, body: ScheduleIn, user_id: uuid.UUID = Depends(current_user_id), session: Session = Depends(get_session)):
-    elder, _ = member_of(session, elder_id, user_id, admin=True)
-    schedule = occurrences.replace_checkin_schedule(
-        session, elder, local_time=body.local_time, days_of_week=body.days_of_week, user_id=user_id, now=utcnow()
-    )
-    session.commit()
-    return {
-        "id": schedule.id,
-        "local_time": schedule.local_time.strftime("%H:%M"),
-        "days_of_week": schedule.days_of_week,
-        "valid_from": schedule.valid_from,
-    }
 
 
 @router.post("/elders/{elder_id}/pauses", status_code=201)

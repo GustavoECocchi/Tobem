@@ -17,15 +17,16 @@ from app.services import alerts
 from app.worker import run_once
 
 from .helpers import FakeSender, World, at, fam
-from .test_schedule_versions import _phone_misses_the_change, _status_by_schedule, _worker
+from .test_schedule_versions import _phone_with_a_stale_schedule, _status_by_schedule, _worker
 
 API_DIR = Path(__file__).resolve().parents[1]
 
 
 def _types(engine) -> list[str]:
-    """Tipos dos alertas das respostas; o `device_ready` do pareamento fica de fora."""
+    """Tipos dos alertas das respostas; o `device_ready` do pareamento e o `wake_time_set` da hora escolhida
+    pelo idoso ficam de fora."""
     with Session(engine) as s:
-        return sorted(a.type for a in s.exec(select(Alert)).all() if a.type != "device_ready")
+        return sorted(a.type for a in s.exec(select(Alert)).all() if a.type not in ("device_ready", "wake_time_set"))
 
 
 def _escalate(client, engine, w: World) -> None:
@@ -134,7 +135,7 @@ def test_ok_from_skipped_is_only_ok(client, engine):
 
 def test_ok_from_cancelled_is_only_ok(client, engine):
     w = World(client, "09:00")
-    _phone_misses_the_change(client, engine, w, answer_today=False)  # a troca cancelou a ocorrência de amanhã
+    _phone_with_a_stale_schedule(client, engine, w, answer_today=False)  # a troca cancelou a ocorrência de amanhã
     assert _status_by_schedule(engine, "2026-12-05") == {w.schedule_id: "cancelled"}
     assert w.answer("ok", local_date="2026-12-05").json()["status"] == "answered_ok"  # agenda antiga, ocorrência cancelled
     assert _types(engine) == ["ok"]

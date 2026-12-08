@@ -1,6 +1,5 @@
 import uuid
 from datetime import date, datetime
-from datetime import time as dtime
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -17,7 +16,6 @@ class PushTokenIn(BaseModel):
 class ElderCreate(BaseModel):
     display_name: str = Field(min_length=1, max_length=80)
     timezone: str = "America/Sao_Paulo"
-    checkin_time: dtime = dtime(9, 0)
 
     @field_validator("timezone")
     @classmethod
@@ -30,11 +28,6 @@ class ElderCreate(BaseModel):
             raise ValueError("fuso horário inválido") from exc
         return v
 
-    @field_validator("checkin_time")
-    @classmethod
-    def _t(cls, v: dtime) -> dtime:
-        return v.replace(second=0, microsecond=0, tzinfo=None)
-
 
 class ElderPatch(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=80)
@@ -42,23 +35,6 @@ class ElderPatch(BaseModel):
     max_device_retries: int | None = Field(default=None, ge=0, le=5)
     server_grace_min: int | None = Field(default=None, ge=20, le=120)
     early_window_min: int | None = Field(default=None, ge=0, le=360)
-
-
-class ScheduleIn(BaseModel):
-    local_time: dtime
-    days_of_week: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6], min_length=1)
-
-    @field_validator("days_of_week")
-    @classmethod
-    def _days(cls, v: list[int]) -> list[int]:
-        if any(d < 0 or d > 6 for d in v):
-            raise ValueError("dias devem ir de 0 (domingo) a 6 (sábado)")
-        return v
-
-    @field_validator("local_time")
-    @classmethod
-    def _t(cls, v: dtime) -> dtime:
-        return v.replace(second=0, microsecond=0, tzinfo=None)
 
 
 class PauseIn(BaseModel):

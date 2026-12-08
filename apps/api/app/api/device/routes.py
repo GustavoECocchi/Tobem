@@ -13,7 +13,15 @@ from app.core.db import get_session
 from app.core.errors import DomainError
 from app.core.security import current_device
 from app.models import Device, DeviceEvent, Elder, Pause, Reaction
-from app.schemas.device import AnswerIn, ConsentIn, ElderPronounIn, EventsIn, HeartbeatIn, PairIn
+from app.schemas.device import (
+    AnswerIn,
+    CheckinScheduleIn,
+    ConsentIn,
+    ElderPronounIn,
+    EventsIn,
+    HeartbeatIn,
+    PairIn,
+)
 from app.services import devices, elders, health, occurrences, pairing
 from app.services.occurrence_time import end_of_local_day, local_date_of
 
@@ -123,6 +131,25 @@ def patch_elder(body: ElderPronounIn, device: Device = Depends(current_device), 
     elders.set_pronoun(session, session.get(Elder, device.elder_id), body.pronoun)
     session.commit()
     return {"pronoun": body.pronoun}
+
+
+@router.put("/checkin-schedule")
+def put_checkin_schedule(
+    body: CheckinScheduleIn, device: Device = Depends(current_device), session: Session = Depends(get_session)
+):
+    """O idoso escolhe ou muda a hora em que acorda (D21). Repetir a mesma hora não muda nada (`changed: false`)."""
+    _require_consent(session, device)
+    schedule, changed = occurrences.set_wake_time(
+        session, device, local_time=body.local_time, days_of_week=body.days_of_week, now=utcnow()
+    )
+    session.commit()
+    return {
+        "id": schedule.id,
+        "local_time": schedule.local_time.strftime("%H:%M"),
+        "days_of_week": schedule.days_of_week,
+        "valid_from": schedule.valid_from,
+        "changed": changed,
+    }
 
 
 @router.post("/answers")

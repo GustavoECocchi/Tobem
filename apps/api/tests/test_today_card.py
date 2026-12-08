@@ -5,7 +5,7 @@ from app.core import clock
 from app.models import Device
 
 from .helpers import World, at
-from .test_schedule_versions import _occurrences, _phone_misses_the_change, _status_by_schedule, _worker
+from .test_schedule_versions import _occurrences, _phone_with_a_stale_schedule, _status_by_schedule, _worker
 
 
 def _revoke_devices(engine) -> None:
@@ -31,17 +31,17 @@ def test_not_ok_stays_on_the_card_when_the_phone_is_paired_again_without_consent
 
 
 def test_not_ok_on_the_old_schedule_version_stays_on_the_card(client, engine):
-    """Cenário E (D17, D20): a família troca para 11:00 (vale amanhã), o celular não recebe a troca e, amanhã
-    às 09:05, o idoso segura 👎 na agenda antiga. O card mostra o 🆘, não o 'pending' das 11:00."""
+    """Cenário E (D17, D20): o idoso troca para 11:00 (vale amanhã), o celular fica com uma agenda desatualizada
+    e, amanhã às 09:05, o idoso segura 👎 na agenda antiga. O card mostra o 🆘, não o 'pending' das 11:00."""
     w = World(client, "09:00")
-    _phone_misses_the_change(client, engine, w)
+    _phone_with_a_stale_schedule(client, engine, w)
     assert w.answer("not_ok", local_date="2026-12-05").json()["status"] == "answered_not_ok"  # w.schedule_id é a agenda das 09:00
     assert w.today()["status"] == "answered_not_ok"
 
 
 def test_not_ok_on_the_old_schedule_version_stays_after_the_worker_materializes_the_new_one(client, engine):
     w = World(client, "09:00")
-    new = _phone_misses_the_change(client, engine, w)
+    new = _phone_with_a_stale_schedule(client, engine, w)
     w.answer("not_ok", local_date="2026-12-05")
 
     clock.freeze(at(12, 10, day=5))
@@ -106,7 +106,7 @@ def test_pending_with_a_phone_paired_again_without_consent_is_awaiting_device(cl
 def test_skipped_and_cancelled_do_not_count_without_a_ready_phone(client, engine):
     w = World(client, "09:00")
     w.pair()
-    _phone_misses_the_change(client, engine, w)  # a troca cancelou a ocorrência das 09:00 de amanhã (já é "hoje")
+    _phone_with_a_stale_schedule(client, engine, w)  # a troca cancelou a ocorrência das 09:00 de amanhã (já é "hoje")
     assert [o.status for o in _occurrences(engine, "2026-12-05")] == ["cancelled"]
     w.pair(accept_terms=False)
     assert w.today()["status"] == "awaiting_device"

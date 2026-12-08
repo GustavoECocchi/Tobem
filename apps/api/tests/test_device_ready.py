@@ -21,7 +21,7 @@ def _statuses(engine, local_date: str) -> list[str]:
 
 
 def test_elder_without_a_phone_is_never_charged(client, engine):
-    w = World(client, "09:00")  # a família cadastrou, mas ninguém conectou o celular
+    w = World(client, "09:00")  # a família cadastrou o idoso, mas ninguém conectou o celular
     assert _worker(engine)["materialized"] == 0
     assert _occurrences(engine, "2026-12-04") == [] and _occurrences(engine, "2026-12-05") == []
 

@@ -1,8 +1,9 @@
 import uuid
 from datetime import date, datetime
+from datetime import time as dtime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class PairIn(BaseModel):
@@ -56,3 +57,22 @@ class ElderPronounIn(BaseModel):
     """D23: como a família se refere ao idoso nos avisos. `null` = só o nome. Obrigatório: `{}` é 422."""
 
     pronoun: Literal["she", "he"] | None
+
+
+class CheckinScheduleIn(BaseModel):
+    """A hora em que o idoso acorda (D21). `days_of_week` é opcional (padrão: todos os dias); o app da v1 não manda."""
+
+    local_time: dtime
+    days_of_week: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6], min_length=1)
+
+    @field_validator("days_of_week")
+    @classmethod
+    def _days(cls, v: list[int]) -> list[int]:
+        if any(d < 0 or d > 6 for d in v):
+            raise ValueError("dias devem ir de 0 (domingo) a 6 (sábado)")
+        return v
+
+    @field_validator("local_time")
+    @classmethod
+    def _t(cls, v: dtime) -> dtime:
+        return v.replace(second=0, microsecond=0, tzinfo=None)

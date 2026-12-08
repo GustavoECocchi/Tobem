@@ -8,7 +8,7 @@ from app.models import Alert, DeviceEvent
 from app.worker import run_once
 
 from .helpers import FakeSender, World, at, fam
-from .test_schedule_versions import _no_answer_alerts, _occurrences, _phone_misses_the_change, _status_by_schedule, _worker
+from .test_schedule_versions import _no_answer_alerts, _occurrences, _phone_with_a_stale_schedule, _status_by_schedule, _worker
 
 
 def _alerts(engine, alert_type: str) -> list[Alert]:
@@ -28,11 +28,11 @@ def _old_schedule_statuses(engine, w: World, local_date: str = "2026-12-04") -> 
     return [o.status for o in _occurrences(engine, local_date) if str(o.schedule_id) == w.schedule_id]
 
 
-def test_not_ok_from_a_phone_that_missed_the_change_still_alerts(client, engine):
-    """Hoje a família troca para 11:00 (vale amanhã), mas o celular não recebeu a troca. Amanhã às 09:05 o
-    alarme antigo toca e o idoso segura 👎 na agenda antiga, cuja ocorrência de amanhã foi cancelada."""
+def test_not_ok_from_a_phone_with_a_stale_schedule_still_alerts(client, engine):
+    """Hoje o idoso troca para 11:00 (vale amanhã), mas o celular fica com uma agenda desatualizada. Amanhã às
+    09:05 o alarme antigo toca e o idoso segura 👎 na agenda antiga, cuja ocorrência de amanhã foi cancelada."""
     w = World(client, "09:00")
-    _phone_misses_the_change(client, engine, w)
+    _phone_with_a_stale_schedule(client, engine, w)
     assert _old_schedule_statuses(engine, w, TOMORROW) == ["cancelled"]  # a troca cancelou a de amanhã
 
     r = w.answer("not_ok", local_date=TOMORROW)  # a agenda das 09:00 já não vale amanhã, mas o 👎 não pode se perder
@@ -51,7 +51,7 @@ def test_not_ok_from_a_phone_that_missed_the_change_still_alerts(client, engine)
 def test_answer_for_a_schedule_that_no_longer_applies_creates_the_occurrence_and_answers_it(client, engine):
     """Sem ocorrência de amanhã no banco (o worker nem rodou), a resposta cria e responde na mesma transação."""
     w = World(client, "09:00")
-    new = _phone_misses_the_change(client, engine, w, materialize=False)
+    new = _phone_with_a_stale_schedule(client, engine, w, materialize=False)
     assert _occurrences(engine, TOMORROW) == []
 
     r = w.answer("not_ok", local_date=TOMORROW)
@@ -67,7 +67,7 @@ def test_answer_for_a_schedule_that_no_longer_applies_creates_the_occurrence_and
 
 def test_ok_for_a_schedule_that_no_longer_applies_is_accepted(client, engine):
     w = World(client, "09:00")
-    _phone_misses_the_change(client, engine, w, materialize=False)
+    _phone_with_a_stale_schedule(client, engine, w, materialize=False)
     r = w.answer("ok", local_date=TOMORROW)
     assert r.status_code == 200, r.text
     assert _old_schedule_statuses(engine, w, TOMORROW) == ["answered_ok"]
