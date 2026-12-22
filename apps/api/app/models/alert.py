@@ -17,6 +17,7 @@ ALERT_TYPES = (
     "ok",
     "device_ready",
     "wake_time_set",
+    "elder_left",
 )
 _ALERT_TYPES_SQL = ",".join(f"'{t}'" for t in ALERT_TYPES)
 

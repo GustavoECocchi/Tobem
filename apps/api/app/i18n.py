@@ -34,6 +34,16 @@ PUSH: dict[str, dict[str, tuple[str, str]]] = {
         "has_schedule": ("O celular de {name} está pronto ✅", "O bom dia começa no próximo horário."),
         "no_schedule": ("O celular de {name} está pronto ✅", "Falta escolher a hora em que {ref} acorda."),
     },
+    "elder_left": {
+        "declined": (
+            "{name} preferiu não usar o Tobem",
+            "O bom dia não vai começar. Se um dia mudar de ideia, é só gerar um código novo.",
+        ),
+        "stopped": (
+            "{name} parou de usar o Tobem",
+            "O bom dia não toca mais, e o Tobem deixa de avisar a família. Para voltar, é só gerar um código novo.",
+        ),
+    },
     "wake_time_set": {
         "first_today": ("Hoje {ref} vai acordar às {time}", "É o primeiro bom dia com o Tobem."),
         "first_tomorrow": ("Amanhã {ref} vai acordar às {time}", "É o primeiro bom dia com o Tobem."),

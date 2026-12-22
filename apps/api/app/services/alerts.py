@@ -16,7 +16,7 @@ log = logging.getLogger("tobem.alerts")
 MAX_ATTEMPTS = 5
 # Alertas: o familiar precisa agir (canal "alertas" do Android, prioridade alta). Todos os outros
 # tipos são avisos (canal "avisos", prioridade normal): dá para silenciá-los sem perder os alertas.
-HIGH_PRIORITY = {"not_ok", "no_answer", "device_silent", "permission_lost"}
+HIGH_PRIORITY = {"not_ok", "no_answer", "device_silent", "permission_lost", "elder_left"}
 CHANNEL_ALERTS = "alertas"
 CHANNEL_NOTICES = "avisos"
 
