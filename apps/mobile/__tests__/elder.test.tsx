@@ -9,6 +9,7 @@ import { termsParagraphs } from '@/features/consent/terms';
 import { ptBR } from '@/i18n/pt-BR';
 import { loadDeviceSession, saveDeviceSession } from '@/lib/storage/device-session';
 
+import { schedule } from '../test-utils/schedule';
 import { items } from '../test-utils/secure-store';
 
 jest.mock('expo-secure-store', () => require('../test-utils/secure-store'));
@@ -20,13 +21,6 @@ const session = {
   deviceToken: 't1',
   elder: { id: 'e1', displayName: 'Maria' },
   familyNames: ['Ana', 'João'],
-};
-const schedule = {
-  elder: { display_name: 'Maria', timezone: 'America/Sao_Paulo' },
-  params: { retry_interval_min: 10, max_device_retries: 2, early_window_min: 180 },
-  schedules: [],
-  pauses: [],
-  answered: [],
 };
 
 type Reply = { status: number; body?: unknown } | 'offline' | 'pending';

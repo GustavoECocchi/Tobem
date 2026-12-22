@@ -128,6 +128,12 @@ flowchart TD
 
 **Questionário (RF-09, D21, D23).** Logo depois do termo, o celular pergunta ao idoso como a família se refere a ele (`PATCH /device/elder`, primeiro, para o aviso seguinte já sair com o artigo certo) e a que horas ele acorda (`PUT /device/checkin-schedule`). Antes da resposta o idoso não tem agenda: o painel mostra `checkin_time: null`, o `GET /device/schedule` devolve `schedules: []` (é por aí que o app sabe que precisa perguntar) e nada é cobrado. A primeira hora, e as correções dela antes do primeiro bom dia, valem hoje se ainda não passaram (D24); depois, as trocas seguem a D20. Repetir a mesma hora não muda nada nem avisa de novo.
 
+São três telas (D41). **Pronome:** "Ela", "Ele" e "Só o meu nome: {nome}", nenhum pré-escolhido. **Hora:** começa em 7h, com o período ("da manhã"), e muda por quatro botões (1 hora e 15 minutos, antes e depois). **Confirmação:** "Anotado: você acorda às 7h30.", com "Continuar" e "Mudar a hora", e uma das frases, pelo `today_time`:
+
+- a hora escolhida: "O bom dia começa hoje."
+- `null`: "O bom dia começa amanhã."
+- outra hora: "Hoje o bom dia ainda é às 20h. A nova hora vale a partir de amanhã."
+
 ## Verificação diária do dispositivo
 
 ```mermaid

@@ -47,6 +47,8 @@ export type WakeTimeResult = {
   daysOfWeek: number[];
   validFrom: string;
   changed: boolean;
+  /** D41: a hora do bom dia de hoje, ou `null` se hoje não há. */
+  todayTime: string | null;
 };
 
 type PairDto = {
@@ -80,6 +82,7 @@ type WakeTimeDto = {
   days_of_week: number[];
   valid_from: string;
   changed: boolean;
+  today_time: string | null;
 };
 
 export type DeviceApiOptions = {
@@ -174,6 +177,7 @@ export function createDeviceApi({ baseUrl, getToken }: DeviceApiOptions) {
         daysOfWeek: dto.days_of_week,
         validFrom: dto.valid_from,
         changed: dto.changed,
+        todayTime: dto.today_time,
       };
     },
   };

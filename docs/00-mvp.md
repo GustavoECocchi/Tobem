@@ -34,7 +34,7 @@
 
 **Idoso (Android)**
 1. **Escolha de perfil** e **código de conexão** (6 dígitos).
-2. **Termo de consentimento** (texto de `docs/09`, botão grande "Concordo"), a **saída** ("Não quero" ou "Parar de usar", com uma confirmação e a despedida, D38) e a tela **celular desconectado** (D40).
+2. **Termo de consentimento** (texto de `docs/09`, botão grande "Concordo"), a **saída** ("Não quero" ou "Parar de usar", com uma confirmação e a despedida, D38) e a tela **celular desconectado** (D40). Depois do termo, o **questionário** (pronome, hora e confirmação, D41).
 3. **Início:** "Seu bom dia é às 09:00", mensagem de reação da família, botão pequeno "Hoje é folga".
 4. **Resposta (a tela do alarme):** dois botões enormes de segurar, 👍 verde "Estou bem" e 👎 vermelho "Não estou bem", cada um com ícone, texto e cor. Animação de luz enchendo enquanto segura.
 5. **Depois do 👍:** "Bom dia enviado ✓" + reação da família. **Depois do 👎:** "Avisamos Ana e João" + botões "Ligar para Ana" e "Ligar 192".
@@ -103,7 +103,6 @@ A API já está pronta e testada (PRs 0, 0b, 0c, 0d e 0e da API; o 0e é a saíd
 ### Lacunas já alocadas
 
 - **PR 3a:** `/device/pair` devolve os nomes da família (o termo do `docs/09` cita "Ana e João").
-- **PR 3c:** o app sabe que precisa perguntar a hora quando `GET /device/schedule` devolve `schedules: []`; no questionário o idoso pode voltar e corrigir a hora (a API já trata, D24); o botão de enviar fica desabilitado enquanto o `PUT /device/checkin-schedule` não volta; a lista de telas do idoso no §3 ganha a tela do questionário.
 - **PR 5:** `GET /device/schedule` devolve nome e telefone da família (para "Ligar para Ana" funcionar sem internet).
 - **PR 6:** o app agenda cada versão da agenda só nas datas entre `valid_from` e `valid_until` (o celular recebe a versão de hoje e a de amanhã, D20).
 - **PR 6:** a troca da hora pelo idoso exige internet, e o app só reagenda o alarme com o `valid_from` que o servidor devolveu, para o celular e o servidor não discordarem do dia em que a troca começa.

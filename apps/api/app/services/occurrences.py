@@ -387,6 +387,13 @@ def replace_checkin_schedule(
     return new
 
 
+def today_wake_time(session: Session, elder_id: uuid.UUID, now: datetime) -> dtime | None:
+    """A hora do bom dia de hoje, no dia do idoso, ou `None` se hoje não há (D41)."""
+    today = local_date_of(now, session.get(Elder, elder_id).timezone)
+    applying = [s for s in active_schedules(session, elder_id, today) if schedule_applies(s, today)]
+    return applying[0].local_time if applying else None
+
+
 def set_wake_time(
     session: Session,
     device: Device,

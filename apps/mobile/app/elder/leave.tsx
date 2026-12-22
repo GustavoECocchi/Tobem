@@ -19,14 +19,11 @@ export default function LeaveScreen() {
   const [state, retry] = useLoad(loadDeviceSession);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [left, setLeft] = useState(false);
   const sending = useRef(false);
   useHoldBack(busy);
 
-  if (!left) {
-    if (state.status !== 'ready') return <Loading state={state} onRetry={retry} />;
-    if (state.value === null) return <Redirect href="/" />;
-  }
+  if (state.status !== 'ready') return <Loading state={state} onRetry={retry} />;
+  if (state.value === null) return <Redirect href="/" />;
 
   async function confirm() {
     if (sending.current) return;
@@ -44,7 +41,6 @@ export default function LeaveScreen() {
         return;
       }
     }
-    setLeft(true);
     // Se não der para apagar, o servidor responde `device_revoked` na próxima abertura.
     await clearDeviceSession().catch(() => {});
     if (router.canDismiss()) router.dismissAll();

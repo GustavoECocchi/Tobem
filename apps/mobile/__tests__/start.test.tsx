@@ -8,6 +8,7 @@ import { ptBR } from '@/i18n/pt-BR';
 import { saveDeviceSession } from '@/lib/storage/device-session';
 import { saveFamilyProfile } from '@/lib/storage/profile';
 
+import { schedule } from '../test-utils/schedule';
 import { items } from '../test-utils/secure-store';
 
 jest.mock('expo-secure-store', () => require('../test-utils/secure-store'));
@@ -15,14 +16,6 @@ jest.mock('expo-secure-store', () => require('../test-utils/secure-store'));
 const APP_DIR = path.resolve(__dirname, '../app');
 
 // A tela do idoso consulta a agenda ao abrir.
-const schedule = {
-  elder: { display_name: 'Maria', timezone: 'America/Sao_Paulo' },
-  params: { retry_interval_min: 10, max_device_retries: 2, early_window_min: 180 },
-  schedules: [],
-  pauses: [],
-  answered: [],
-};
-
 beforeAll(() => {
   process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
   global.fetch = (async () => ({ ok: true, status: 200, text: async () => JSON.stringify(schedule) })) as unknown as typeof fetch;
