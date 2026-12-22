@@ -1,8 +1,23 @@
-// Todo texto da interface fica aqui. Neste PR, só os títulos das telas provisórias.
+// Todo texto da interface fica aqui. Os textos de cada tela entram junto com ela.
 export const ptBR = {
   screens: {
     onboarding: 'Bem-vindo ao Tobem',
     elder: 'Tela do idoso',
     family: 'Tela da família',
+  },
+  // Um texto por código de erro da API, mais os do próprio app (tom do docs/04 e D22).
+  errors: {
+    pairing_code_invalid: 'Esse código não conferiu. Olhe os números e tente de novo.',
+    pairing_code_expired: 'Esse código venceu. Peça um código novo à sua família.',
+    pairing_code_used: 'Esse código já foi usado. Peça um código novo à sua família.',
+    device_revoked: 'Este celular foi desconectado. Para voltar, peça um código novo à sua família.',
+    unauthorized: 'Precisamos confirmar o seu acesso de novo.',
+    forbidden: 'Só quem criou este cadastro pode fazer isso.',
+    not_found: 'Não encontramos essa informação. Feche o app, abra de novo e tente outra vez.',
+    consent_required: 'Para começar, falta aceitar o termo.',
+    validation_error: 'Alguma informação não foi aceita. Confira e tente de novo.',
+    network: 'Não conseguimos conectar. Confira a internet e tente de novo.',
+    timeout: 'A conexão está demorando. Tente de novo daqui a pouco.',
+    unknown: 'Algo não funcionou. Tente de novo daqui a pouco.',
   },
 } as const;

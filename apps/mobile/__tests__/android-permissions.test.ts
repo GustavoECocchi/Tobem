@@ -11,25 +11,29 @@ const NEVER_ALLOWED_PERMISSIONS = ['REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'SYST
 type ManifestEntry = { $: Record<string, string> };
 
 // Lê o manifesto que o `expo prebuild` geraria, sem criar a pasta android/.
-function activePermissions(): string[] {
+function readManifest() {
   const stdout = execFileSync(
     process.execPath,
     [require.resolve('expo/bin/cli'), 'config', '--type', 'introspect', '--json'],
     { cwd: APP_DIR, encoding: 'utf8' },
   );
-  const manifest = JSON.parse(stdout)._internal.modResults.android.manifest.manifest;
-  const entries: ManifestEntry[] = [
-    ...(manifest['uses-permission'] ?? []),
-    ...(manifest['uses-permission-sdk-23'] ?? []),
-  ];
-  return entries
-    .filter((entry) => entry.$['tools:node'] !== 'remove')
-    .map((entry) => entry.$['android:name'].replace('android.permission.', ''))
-    .sort();
+  return JSON.parse(stdout)._internal.modResults.android.manifest.manifest;
 }
 
+type Manifest = ReturnType<typeof readManifest>;
+
+function permissionEntries(manifest: Manifest): ManifestEntry[] {
+  return [...(manifest['uses-permission'] ?? []), ...(manifest['uses-permission-sdk-23'] ?? [])];
+}
+
+const shortName = (entry: ManifestEntry) => entry.$['android:name'].replace('android.permission.', '');
+
 describe('permissões Android do manifesto', () => {
-  const active = activePermissions();
+  const manifest = readManifest();
+  const active = permissionEntries(manifest)
+    .filter((entry) => entry.$['tools:node'] !== 'remove')
+    .map(shortName)
+    .sort();
 
   test('só as permissões da lista permitida (docs/08) estão ativas', () => {
     expect(active).toEqual([...ALLOWED_PERMISSIONS].sort());
@@ -39,5 +43,22 @@ describe('permissões Android do manifesto', () => {
     for (const forbidden of NEVER_ALLOWED_PERMISSIONS) {
       expect(active).not.toContain(forbidden);
     }
+  });
+
+  // As bibliotecas trazem permissões no manifesto delas, que o introspect não mostra. O
+  // androidx.biometric (via expo-secure-store) traz estas duas; só o `remove` as tira do build.
+  test('as permissões de biometria do androidx.biometric estão marcadas para remoção', () => {
+    const removed = permissionEntries(manifest)
+      .filter((entry) => entry.$['tools:node'] === 'remove')
+      .map(shortName);
+
+    expect(removed).toEqual(expect.arrayContaining(['USE_BIOMETRIC', 'USE_FINGERPRINT']));
+  });
+
+  test('o SecureStore fica fora do backup do Android (D34)', () => {
+    const application = manifest.application[0].$;
+
+    expect(application['android:fullBackupContent']).toBe('@xml/secure_store_backup_rules');
+    expect(application['android:dataExtractionRules']).toBe('@xml/secure_store_data_extraction_rules');
   });
 });
