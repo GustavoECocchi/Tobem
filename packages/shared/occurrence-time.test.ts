@@ -17,6 +17,13 @@ test('localDateOf usa o fuso do idoso, não o do celular', () => {
   assert.equal(localDateOf(new Date('2026-12-05T02:00:00Z'), 'America/Sao_Paulo'), '2026-12-04');
 });
 
+test('localDateOf perto da meia-noite, em São Paulo e em UTC', () => {
+  assert.equal(localDateOf(new Date('2026-12-05T02:59:59Z'), 'America/Sao_Paulo'), '2026-12-04');
+  assert.equal(localDateOf(new Date('2026-12-05T03:00:00Z'), 'America/Sao_Paulo'), '2026-12-05');
+  assert.equal(localDateOf(new Date('2026-12-31T23:59:59Z'), 'UTC'), '2026-12-31');
+  assert.equal(localDateOf(new Date('2027-01-01T00:00:00Z'), 'UTC'), '2027-01-01');
+});
+
 test('sun0: 2026-12-04 é sexta (5) e 2026-12-06 é domingo (0)', () => {
   assert.equal(sun0('2026-12-04'), 5);
   assert.equal(sun0('2026-12-06'), 0);

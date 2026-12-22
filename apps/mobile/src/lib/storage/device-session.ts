@@ -1,6 +1,8 @@
 // Sessão do celular do idoso (D34). O token nunca vai para log, mensagem de erro ou AsyncStorage.
 import * as SecureStore from 'expo-secure-store';
 
+import { clearFamilyContacts } from './family-contacts';
+
 export type DeviceSession = {
   deviceId: string;
   deviceToken: string;
@@ -44,4 +46,6 @@ export async function loadDeviceSession(): Promise<DeviceSession | null> {
 
 export async function clearDeviceSession(): Promise<void> {
   await SecureStore.deleteItemAsync(KEY);
+  // Os contatos vão junto; uma falha neles não pode impedir de desconectar.
+  await clearFamilyContacts().catch(() => {});
 }

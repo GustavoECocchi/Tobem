@@ -9,6 +9,8 @@ import { HoldButton } from '@/components/HoldButton';
 import { ptBR } from '@/i18n/pt-BR';
 import { colors, holdColors } from '@/theme';
 
+import { press as pressOn, send as sendTo, touch } from '../test-utils/hold';
+
 jest.mock('expo-haptics', () => require('../test-utils/expo-haptics'));
 jest.mock('expo-secure-store', () => require('../test-utils/secure-store'));
 
@@ -24,21 +26,8 @@ const onConfirm = jest.fn();
 const button = (name: string = ptBR.checkin.ok) => screen.getByRole('button', { name });
 const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
 
-/** Um evento de toque como o React Native entrega, com o dedo 0 em (100, 200) mais o deslocamento. */
-function touch(dx = 0, dy = 0, identifier = 0) {
-  const point = { identifier, pageX: 100 + dx, pageY: 200 + dy };
-  return { nativeEvent: { ...point, touches: [point], changedTouches: [point] } };
-}
-
-async function send(handler: string, event: object = touch(), name?: string) {
-  await act(async () => void button(name).props[handler](event));
-}
-
-/** Como o sistema: só entrega o toque a quem o aceita. */
-async function press(name?: string) {
-  if (!button(name).props.onStartShouldSetResponder()) return;
-  await send('onResponderGrant', touch(), name);
-}
+const send = (handler: string, event: object = touch(), name?: string) => sendTo(button(name), handler, event);
+const press = (name?: string) => pressOn(button(name));
 
 async function release() {
   await send('onResponderEnd');

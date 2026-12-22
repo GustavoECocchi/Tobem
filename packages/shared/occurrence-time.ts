@@ -50,13 +50,15 @@ export function computeDueAt(localDate: string, localTime: string, timeZone: str
 
 /** Data local (AAAA-MM-DD) de um instante no fuso informado. */
 export function localDateOf(instant: Date, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  // Por partes, como `offsetMinutes`: não depende de como o Hermes formata cada idioma.
+  const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(instant);
-  return parts; // en-CA formata como AAAA-MM-DD
+  }).formatToParts(instant);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function addDays(localDate: string, days: number): string {

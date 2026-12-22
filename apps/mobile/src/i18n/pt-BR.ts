@@ -5,6 +5,7 @@ export const TERMS_VERSION = '2026-12-21';
 export const ptBR = {
   common: {
     retry: 'Tentar de novo',
+    and: 'e',
   },
   onboarding: {
     title: 'Quem vai usar este celular?',
@@ -23,6 +24,7 @@ export const ptBR = {
   },
   elder: {
     stop: 'Parar de usar o Tobem',
+    goodMorning: 'Dar bom dia',
   },
   // O aceite registra o SHA-256 destes parágrafos: mudou o texto, mude a TERMS_VERSION (D39).
   terms: {
@@ -32,7 +34,7 @@ export const ptBR = {
       `Quando você responder, ${who} saber se você está bem. Se você não responder, a sua família recebe um aviso.`,
     family: 'a sua família vai',
     one: (name: string) => `${name} vai`,
-    many: (first: string, last: string) => `${first} e ${last} vão`,
+    many: (names: string) => `${names} vão`,
     device: 'A sua família também vai ver se o celular está ligado e com bateria.',
     choice:
       'O Tobem é uma escolha sua. Se um dia você não quiser mais, é só dizer por aqui, e a sua família fica sabendo.',
@@ -87,6 +89,26 @@ export const ptBR = {
     hold: '(segure)',
     holdLonger: 'Segure até acender',
     screenReaderHint: 'Toque duas vezes para enviar',
+  },
+  answer: {
+    title: (name: string) => `Bom dia, ${name}! ☀️`,
+  },
+  // Depois de responder. O app nunca diz que avisou antes de o servidor confirmar (D43).
+  afterOk: {
+    sending: 'Enviando o seu bom dia…',
+    sent: 'Bom dia enviado ✓',
+    failed: 'O seu bom dia ainda não foi enviado.',
+    done: 'Pronto',
+  },
+  afterNotOk: {
+    sending: 'Avisando a sua família…',
+    sent: (names: string) => `Avisamos ${names}.`,
+    sentFamily: 'Avisamos a sua família.',
+    failed: 'Ainda não conseguimos avisar a sua família.',
+    help: 'Se precisar de ajuda agora, ligue:',
+    call: (name: string) => `Ligar para ${name}`,
+    samu: 'Ligar 192 (SAMU)',
+    close: 'Fechar',
   },
   // Telas ainda provisórias.
   screens: {

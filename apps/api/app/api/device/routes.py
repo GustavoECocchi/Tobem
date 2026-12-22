@@ -124,6 +124,7 @@ def get_schedule(
         ],
         "pauses": [{"id": str(p.id), "starts_at": p.starts_at.isoformat(), "ends_at": p.ends_at.isoformat()} for p in pauses],
         "answered": answered,
+        "family": elders.family_contacts(session, elder.id),
     }
     etag = '"' + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16] + '"'
     if if_none_match == etag:

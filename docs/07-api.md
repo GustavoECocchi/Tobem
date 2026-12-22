@@ -147,11 +147,14 @@ Cria uma nova versão da agenda (`created_by_device` = o dispositivo) e avisa a 
       "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05", "valid_until": null }
   ],
   "pauses": [ { "id": "…", "starts_at": "…", "ends_at": "…" } ],
-  "answered": [ { "schedule_id": "…", "local_date": "2026-12-04", "status": "answered_ok" } ]
+  "answered": [ { "schedule_id": "…", "local_date": "2026-12-04", "status": "answered_ok" } ],
+  "family": [ { "name": "Ana", "phone": "+55 11 98888-0000", "receives_alerts": true } ]
 }
 ```
 
 `schedules` fica vazio (`[]`) enquanto o idoso não escolheu a hora: é por aí que o app sabe que precisa fazer a pergunta (RF-09). Depois, traz as versões que valem hoje e, quando há troca marcada, a versão que começa depois de hoje (no máximo uma, a mais recente), para o celular agendar também o alarme de amanhã. Versões que nunca valeram (substituídas antes de começar, D16) não vêm. Sem nenhuma versão valendo hoje (1ª agenda criada depois do horário), vem só a que começa amanhã.
+
+`family` traz todos os membros, na ordem do `family_names` (D37), com o telefone (`null` se não houver) e se recebem alertas, para o celular mostrar quem foi avisado e permitir ligar sem internet (D43). Entra no `ETag`.
 
 O campo `answered` deixa o celular cancelar alarmes já respondidos (ex.: resposta dada em outro momento); só considera hoje.
 

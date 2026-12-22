@@ -13,7 +13,7 @@ O **idoso** é o titular dos dados de check-in (horários, respostas, sinal do c
 | Nome de exibição, fuso | idoso (cadastrado pelo familiar) | personalizar e calcular horários |
 | Horário do check-in, respostas 👍/👎, horários | idoso | função principal |
 | Modelo do celular, versões, bateria, estado das permissões, último sinal | celular do idoso | garantir que o alarme funciona e contextualizar alertas |
-| Nome, e-mail, telefone, token de push | familiar | conta e alertas |
+| Nome, e-mail, telefone, token de push | familiar | conta e alertas; o nome e o telefone também vão para o celular do idoso, para ele poder ligar (D43) |
 | Reações (emoji + até 80 caracteres) | familiar | reciprocidade |
 
 **Não coletamos na v1:** localização, contatos, conteúdo de outros apps, áudio, câmera.

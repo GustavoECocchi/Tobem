@@ -5,6 +5,7 @@ export const emptySchedule = {
   schedules: [] as object[],
   pauses: [] as object[],
   answered: [] as object[],
+  family: [] as object[],
 };
 
 /** O idoso já respondeu o questionário. */
