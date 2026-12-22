@@ -81,8 +81,8 @@ apps/mobile/
 ├── app/                         # expo-router
 │   ├── _layout.tsx
 │   ├── onboarding/              # escolha de perfil, pareamento, consentimento, permissões, treino
-│   ├── (elder)/                 # telas do idoso: home, response (alarme), after-ok, after-not-ok
-│   └── (family)/                # painel, alertas, reagir, horário, pessoas, instalação
+│   ├── elder/                   # telas do idoso: home, response (alarme), after-ok, after-not-ok (D32)
+│   └── family/                  # painel, alertas, reagir, horário, pessoas, instalação
 ├── src/
 │   ├── components/HoldButton/   # componente + testes
 │   ├── features/

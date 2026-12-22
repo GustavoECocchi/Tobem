@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./occurrence-time": "./occurrence-time.ts"
+  },
   "description": "Lógica compartilhada entre o app e a API (espelhada em apps/api/app/services/occurrence_time.py)",
   "engines": {
     "node": ">=22.18"

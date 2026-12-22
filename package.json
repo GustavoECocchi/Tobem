@@ -1,0 +1,9 @@
+{
+  "name": "tobem",
+  "private": true,
+  "description": "Raiz do monorepo do Tobem: o app e o código compartilhado usam workspaces npm (D25)",
+  "workspaces": [
+    "apps/mobile",
+    "packages/shared"
+  ]
+}

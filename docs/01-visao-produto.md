@@ -32,10 +32,11 @@ O produto vende **tranquilidade**, não monitoramento de saúde. Não prometemos
 
 | Versão | Conteúdo | Observação |
 |---|---|---|
-| **v1** | Check-in diário (alarme com 👍/👎), alerta de "não estou bem", alerta de "sem resposta", reações da família, modo folga, resposta antecipada, verificação diária do dispositivo | **Só Android.** Só check-in. |
+| **v1** | Check-in diário (alarme com 👍/👎), o bom dia na hora em que o idoso acorda, escolhida por ele (D21), alerta de "não estou bem", alerta de "sem resposta", toda resposta notifica a família, "Opa!" espontâneo, reações da família, modo folga, resposta antecipada, verificação diária do dispositivo, aviso de bateria acabando e de celular sem sinal | **Só Android.** Tarefas agendadas só na v2. |
 | v1.1 | Foto e áudio curto nas reações; alerta também por WhatsApp (API oficial) | Depois do beta |
-| v2 | Lembretes de remédio usando o mesmo alarme ("Tomou a Losartana?" 👍/👎), agenda versionada editada pela família | Exige consentimento de dados de saúde (ver doc 09) |
+| v2 | Rotina configurável: tarefas por horário e dia da semana (remédio 💊, "Opa!" num horário e outras), cada uma com seu botão de segurar e notificação à família quando chega a hora e quando é feita; a mudança de horário vale a partir do dia seguinte (D29, D20) | Exige consentimento de dados de saúde (ver doc 09) |
 | v3 | Exames e consultas (lembrete com antecedência, jejum etc.) | — |
+| Futuro | Planos por assinatura com modos de controle (individual, responsável, o idoso decide e a família acompanha) e agente de IA de bem-estar que se adapta à rotina (D31) | Depois da v2 |
 | iOS | Versão iPhone via AlarmKit (iOS 26+) | Experiência com 2–3 passos; ver doc 08 |
 
 ## Fora de escopo (não-objetivos)

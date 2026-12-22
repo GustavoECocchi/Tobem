@@ -82,22 +82,37 @@ Textos exatos e tom de voz: `docs/04`. Todo texto fica em `src/i18n/pt-BR.ts`.
 
 > **Importante:** com notificação local comum o alarme pode não tocar em Doze, com economia de bateria ou depois de reiniciar o celular. Por isso o MVP **não vale como produto** para outra família até o spike de `docs/10` passar. Para o teste com o seu pai, é suficiente.
 
-## 7. Ordem de construção do app (um commit por item)
+## 7. Ordem de construção do app (um PR por item)
 
-A API já está pronta (47 testes passando). O que falta é o app Expo, nesta ordem:
+A API já está pronta e testada (PRs 0, 0b, 0c e 0d da API). O que falta é o app Expo, em PRs pequenos (um assunto, até ~400 linhas escritas, testes verdes e app abrindo ao fim), nesta ordem. O número do item é o do PR:
 
-1. Projeto Expo + expo-router + estrutura de pastas do `docs/05`.
-2. Cliente HTTP (família e dispositivo), armazenamento seguro do token, `i18n/pt-BR.ts`.
-3. Escolha de perfil, pareamento por código, consentimento.
-4. `HoldButton` (segurar 1 s, tolerância a tremor, luz enchendo, vibração, leitor de tela) com testes.
-5. Tela de resposta + envio do 👍/👎 com `client_event_id`.
-6. Sincronizar agenda (`ETag`), calcular o próximo alarme (`packages/shared/occurrence-time.ts`) e agendar a notificação local.
-7. Re-toque (+10 min, até 2×) quando sair sem responder.
-8. Fila local de respostas e eventos, com reenvio.
-9. Painel e detalhe da família (estado de hoje, histórico, código, horário, folga).
-10. Reações (envio pela família, exibição pelo idoso).
-11. Heartbeat diário (permissões e bateria).
-12. Login real com Supabase Auth.
+1. **PR 1:** projeto Expo + expo-router + estrutura de pastas do `docs/05` (development build, D26).
+2. **PR 2:** cliente HTTP (família e dispositivo), armazenamento seguro do token, `i18n/pt-BR.ts`.
+3. **PR 3:** escolha de perfil, pareamento por código, consentimento e questionário (pronome e hora em que acorda, RF-09).
+4. **PR 4:** `HoldButton` (segurar 1 s, tolerância a tremor, luz enchendo, vibração, leitor de tela) com testes.
+5. **PR 5:** tela de resposta + envio do 👍/👎 com `client_event_id`.
+6. **PR 6:** sincronizar agenda (`ETag`), calcular o próximo alarme (`packages/shared/occurrence-time.ts`), agendar a notificação local, tela inicial, folga e troca da hora pelo idoso.
+7. **PR 7:** re-toque (+10 min, até 2×) quando sair sem responder e resposta antecipada.
+8. **PR 8:** fila local de respostas e eventos, com reenvio.
+9. **PR 9a:** família: entrada, cadastro do idoso, painel e push token. **PR 9b:** família: detalhe do idoso (estado de hoje, histórico, código, hora e troca marcada, folga).
+10. **PR 10:** reações (envio pela família, exibição pelo idoso) e alertas.
+11. **PR 11:** heartbeat diário (permissões e bateria), aviso de "bateria acabando", prazo de "celular sem sinal" escolhido pela família e quedas de conexão no painel (D30).
+12. **PR 12:** login real com Supabase Auth.
+13. **PR 13:** "Opa!" espontâneo (D28).
+
+### Lacunas já alocadas
+
+- **PR 3:** `/device/pair` devolve os nomes da família (o termo do `docs/09` cita "Ana e João").
+- **PR 3:** o app sabe que precisa perguntar a hora quando `GET /device/schedule` devolve `schedules: []`; no questionário o idoso pode voltar e corrigir a hora (a API já trata, D24); o botão de enviar fica desabilitado enquanto o `PUT /device/checkin-schedule` não volta; a lista de telas do idoso no §3 ganha a tela do questionário.
+- **PR 5:** `GET /device/schedule` devolve nome e telefone da família (para "Ligar para Ana" funcionar sem internet).
+- **PR 6:** o app agenda cada versão da agenda só nas datas entre `valid_from` e `valid_until` (o celular recebe a versão de hoje e a de amanhã, D20).
+- **PR 6:** a troca da hora pelo idoso exige internet, e o app só reagenda o alarme com o `valid_from` que o servidor devolveu, para o celular e o servidor não discordarem do dia em que a troca começa.
+- **PR 6:** o texto da tela inicial do idoso ("Seu bom dia é às 09:00", §3) pede o cuidado da D22: perguntar ao usuário o texto antes de implementar.
+- **PR 6:** `localDateOf` do `packages/shared` depende de o `Intl` do Hermes formatar `en-CA` como AAAA-MM-DD; validar no aparelho ou trocar por `formatToParts`.
+- **PR 7:** a API recusa ajuste de re-toque em que intervalo × repetições + 5 min passe do prazo do servidor (hoje dá para configurar 30 min × 5 com prazo de 35 min; o `PATCH` aceita os campos um a um, então a validação é no serviço, contra os valores atuais).
+- **PR 9b:** tela de ajustes em que a família escolhe o intervalo e o número de repetições do re-toque.
+- **PR 10:** tela de alertas com "Estou cuidando disso".
+- **Fora do MVP:** push de sincronização do servidor (o app sincroniza ao abrir e periodicamente).
 
 ## 8. Definição de pronto do MVP
 
@@ -106,7 +121,7 @@ A API já está pronta (47 testes passando). O que falta é o app Expo, nesta or
 - [ ] Sem resposta: re-toque duas vezes e, aos 35 min, push "não respondeu" com último sinal e bateria.
 - [ ] Resposta dada sem internet chega ao servidor ao reconectar, sem duplicar.
 - [ ] Mudar o horário não altera o histórico.
-- [ ] Testes: `make api-test` e `make shared-test` passando.
+- [ ] Testes: `make api-test`, `make shared-test` e `make mobile-test` passando.
 - [ ] Uma semana de uso real no celular do seu pai, com o diário do `docs/10`.
 
 ## 9. Como medir se o MVP funcionou
@@ -123,5 +138,5 @@ A API já está pronta (47 testes passando). O que falta é o app Expo, nesta or
 1. Abra a pasta do repositório.
 2. Leia nesta ordem: `README.md` → `docs/01` → este documento → `docs/04` (botão) → `docs/05` (arquitetura).
 3. Backend: `make api-install`, `make api-migrate`, `make api` e, em outro terminal, `make worker`. Documentação interativa em `http://localhost:8000/docs`.
-4. Testes: `make api-test` e `make shared-test`.
+4. Testes: `make api-test`, `make shared-test`, `make mobile-test` e `make mobile-typecheck`. O app precisa de `npm install` na raiz do repositório (workspaces, D25).
 5. Para o app, siga a seção 7 do começo. Registre qualquer decisão nova no `docs/11-decisoes.md`.

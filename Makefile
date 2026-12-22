@@ -1,7 +1,7 @@
 PY ?= python3
 API = apps/api
 
-.PHONY: api-install api-migrate api worker api-test shared-test mobile
+.PHONY: api-install api-migrate api worker api-test shared-test mobile mobile-test mobile-typecheck
 
 api-install:
 	cd $(API) && $(PY) -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -22,4 +22,10 @@ shared-test:
 	cd packages/shared && npm test
 
 mobile:
-	cd apps/mobile && npx expo start
+	cd apps/mobile && npx expo start --dev-client
+
+mobile-test:
+	npm test -w apps/mobile
+
+mobile-typecheck:
+	npm run typecheck -w apps/mobile
