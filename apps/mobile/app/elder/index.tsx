@@ -14,8 +14,9 @@ import { useLoad } from '@/lib/use-load';
 async function findElderScreen() {
   if (!(await loadDeviceSession())) return '/';
   try {
-    await getDeviceApi().getSchedule();
-    return 'home';
+    const { schedules } = await getDeviceApi().getSchedule();
+    // Sem agenda, falta o questionário (RF-09).
+    return schedules.length === 0 ? '/elder/pronoun' : 'home';
   } catch (e) {
     if (isDisconnected(e)) return '/elder/disconnected';
     if (e instanceof ApiError && e.code === 'consent_required') return '/elder/terms';

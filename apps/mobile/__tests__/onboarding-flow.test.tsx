@@ -10,6 +10,7 @@ import { ptBR } from '@/i18n/pt-BR';
 import { loadDeviceSession } from '@/lib/storage/device-session';
 import { isFamilyProfile, saveFamilyProfile } from '@/lib/storage/profile';
 
+import { schedule } from '../test-utils/schedule';
 import { items } from '../test-utils/secure-store';
 
 jest.mock('expo-secure-store', () => require('../test-utils/secure-store'));
@@ -25,13 +26,6 @@ const paired = {
   terms_version: '2026-12-01',
 };
 
-const schedule = {
-  elder: { display_name: 'Maria', timezone: 'America/Sao_Paulo' },
-  params: { retry_interval_min: 10, max_device_retries: 2, early_window_min: 180 },
-  schedules: [],
-  pauses: [],
-  answered: [],
-};
 
 const reply = (status: number, body: unknown) => ({
   ok: status < 300,
