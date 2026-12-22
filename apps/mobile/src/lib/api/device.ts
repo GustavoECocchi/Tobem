@@ -33,7 +33,20 @@ export type Schedule = {
   validUntil: string | null;
 };
 
+/** D43: quem é a família do idoso, para mostrar os nomes e ligar. */
+export type FamilyContact = { name: string; phone: string | null; receivesAlerts: boolean };
+
+export type AnswerInput = {
+  clientEventId: string;
+  scheduleId: string;
+  localDate: string;
+  answer: 'ok' | 'not_ok';
+  answeredAt: Date;
+  source: 'alarm' | 'early' | 'app';
+};
+
 export type DeviceSchedule = {
+  family: FamilyContact[];
   elder: { displayName: string; timezone: string };
   params: { retryIntervalMin: number; maxDeviceRetries: number; earlyWindowMin: number };
   schedules: Schedule[];
@@ -61,6 +74,7 @@ type PairDto = {
 };
 
 type ScheduleDto = {
+  family: { name: string; phone: string | null; receives_alerts: boolean }[];
   elder: { display_name: string; timezone: string };
   params: { retry_interval_min: number; max_device_retries: number; early_window_min: number };
   schedules: {
@@ -136,9 +150,27 @@ export function createDeviceApi({ baseUrl, getToken }: DeviceApiOptions) {
       await authenticated.request('POST', '/device/leave');
     },
 
+    /** Idempotente pelo `clientEventId`: reenviar o mesmo evento não duplica resposta nem aviso. */
+    async sendAnswer(input: AnswerInput): Promise<void> {
+      await authenticated.request('POST', '/device/answers', {
+        client_event_id: input.clientEventId,
+        schedule_id: input.scheduleId,
+        local_date: input.localDate,
+        answer: input.answer,
+        answered_at: input.answeredAt.toISOString(),
+        source: input.source,
+        attempt: 1,
+      });
+    },
+
     async getSchedule(): Promise<DeviceSchedule> {
       const dto = requireBody(await authenticated.request<ScheduleDto>('GET', '/device/schedule'));
       return {
+        family: dto.family.map((member) => ({
+          name: member.name,
+          phone: member.phone,
+          receivesAlerts: member.receives_alerts,
+        })),
         elder: { displayName: dto.elder.display_name, timezone: dto.elder.timezone },
         params: {
           retryIntervalMin: dto.params.retry_interval_min,

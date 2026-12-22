@@ -114,6 +114,7 @@ const scheduleDto = {
   schedules: [] as object[],
   pauses: [] as object[],
   answered: [] as object[],
+  family: [] as object[],
 };
 
 test('getSchedule antes de o idoso escolher a hora vem com schedules vazio', async () => {
@@ -133,6 +134,7 @@ test('getSchedule antes de o idoso escolher a hora vem com schedules vazio', asy
     schedules: [],
     pauses: [],
     answered: [],
+    family: [],
   });
 });
 
@@ -184,5 +186,41 @@ test('leave é um POST sem corpo, com o Device token', async () => {
     method: 'POST',
     authorization: 'Device segredo',
     body: undefined,
+  });
+});
+
+test('getSchedule traz os contatos da família', async () => {
+  answer({ ...scheduleDto, family: [{ name: 'Ana', phone: '+5511999', receives_alerts: false }] });
+
+  const result = await api().getSchedule();
+
+  expect(result.family).toEqual([{ name: 'Ana', phone: '+5511999', receivesAlerts: false }]);
+});
+
+test('sendAnswer manda o evento em snake_case, com attempt 1', async () => {
+  answer({ occurrence_id: 'o1', status: 'answered_ok', late: false, latest_reaction: null });
+
+  await api().sendAnswer({
+    clientEventId: 'c1',
+    scheduleId: 's1',
+    localDate: '2026-12-22',
+    answer: 'ok',
+    answeredAt: new Date('2026-12-22T10:00:00Z'),
+    source: 'app',
+  });
+
+  expect(sent()).toEqual({
+    url: 'http://api.test/v1/device/answers',
+    method: 'POST',
+    authorization: 'Device segredo',
+    body: {
+      client_event_id: 'c1',
+      schedule_id: 's1',
+      local_date: '2026-12-22',
+      answer: 'ok',
+      answered_at: '2026-12-22T10:00:00.000Z',
+      source: 'app',
+      attempt: 1,
+    },
   });
 });

@@ -2,12 +2,12 @@
 import * as Crypto from 'expo-crypto';
 
 import { ptBR } from '@/i18n/pt-BR';
+import { joinNames } from '@/lib/join-names';
 
 /** "Ana vai", "Ana e João vão", "Ana, João e Rita vão". Nunca deduz gênero pelo nome. */
 function whoWillKnow(names: string[]): string {
   if (names.length === 0) return ptBR.terms.family;
-  if (names.length === 1) return ptBR.terms.one(names[0]);
-  return ptBR.terms.many(names.slice(0, -1).join(', '), names[names.length - 1]);
+  return names.length === 1 ? ptBR.terms.one(names[0]) : ptBR.terms.many(joinNames(names));
 }
 
 export function termsParagraphs(familyNames: string[]): string[] {
