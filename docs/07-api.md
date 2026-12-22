@@ -92,9 +92,11 @@ O idoso nasce sem agenda: a família não escolhe nem muda o horário (D21). Que
 // request
 { "code": "482913", "platform": "android", "model": "SM-A145M", "os_version": "14", "app_version": "0.1.0", "push_token": "ExponentPushToken[…]" }
 // 200
-{ "device_id": "…", "device_token": "…(mostrado uma única vez)…", "elder": { "id": "…", "display_name": "Maria" }, "consent_required": true, "terms_version": "2026-12-01" }
+{ "device_id": "…", "device_token": "…(mostrado uma única vez)…", "elder": { "id": "…", "display_name": "Maria" }, "family_names": ["Ana", "João"], "consent_required": true, "terms_version": "2026-12-01" }
 // 400 código inválido/expirado/usado
 ```
+
+`family_names` traz todos os membros da família, também os que não recebem alertas, porque todos veem o painel (D37): admin primeiro, depois por entrada na família e, no empate, pelo nome.
 
 ### `PUT /device/checkin-schedule`
 

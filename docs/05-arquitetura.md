@@ -91,8 +91,9 @@ apps/mobile/
 │   │   ├── health/              # coleta de permissões/bateria e heartbeat
 │   │   └── family/              # chamadas da API da família
 │   ├── lib/api/                 # cliente HTTP (device e family)
-│   ├── lib/storage/             # sessão do dispositivo no SecureStore (D34)
+│   ├── lib/storage/             # sessão do dispositivo (D34) e perfil da família (D36) no SecureStore
 │   ├── lib/queue/               # fila persistente com retry
+│   ├── theme.ts                 # cores e tamanhos (contraste ≥ 7:1)
 │   └── i18n/pt-BR.ts            # todos os textos da interface
 └── modules/alarm/               # Expo Module nativo
     ├── android/                 # Kotlin: AlarmScheduler, AlarmReceiver, BootReceiver, PermissionsStatus
