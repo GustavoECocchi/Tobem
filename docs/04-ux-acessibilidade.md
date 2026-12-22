@@ -59,14 +59,15 @@ Testar no aparelho com: mão tremendo, unha, dedo molhado, luva fina, TalkBack e
 
 ### 2. Depois do 👍
 
-- "Bom dia enviado ✓" + a reação mais recente da família ("❤️ Ana: Bom dia, mãe!").
-- Fecha sozinha após 10 s ou ao tocar em qualquer lugar.
+- Enviando: "Enviando o seu bom dia…". Enviado: "Bom dia enviado ✓" e o botão "Pronto".
+- Sem envio: "O seu bom dia ainda não foi enviado.", o motivo e "Tentar de novo".
+- A reação da família entra no PR 10 e o fechar sozinho, no PR 6.
 
 ### 3. Depois do 👎
 
-- "Avisamos Ana e João. Eles vão falar com você."
-- Botões grandes: **Ligar para Ana** (`tel:`) e **Ligar 192 (SAMU)**.
-- Não fecha sozinha.
+- Na hora, sem esperar o envio: "Se precisar de ajuda agora, ligue:", **Ligar para Ana** (até 3 contatos com telefone) e **Ligar 192 (SAMU)**. Se o discador não abrir, o número aparece em texto grande.
+- Enviando: "Avisando a sua família…". Enviado: "Avisamos Ana e João." (só quem recebe alertas) e "Fechar". Sem envio: "Ainda não conseguimos avisar a sua família." e "Tentar de novo".
+- Não fecha sozinha e nenhum erro tira o idoso dela (D43).
 
 ### 4. Tela inicial do idoso (quando abre o app)
 

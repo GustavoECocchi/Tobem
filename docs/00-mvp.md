@@ -19,7 +19,7 @@
 | 2 | Código de 6 dígitos para conectar o celular do idoso (sem senha para ele) | docs/02, docs/07 `/device/pair` | API pronta e testada |
 | 3 | Idoso aceita o termo de consentimento | docs/09 | API pronta e testada |
 | 4 | Alarme no horário combinado, abre a tela de resposta | docs/08 | **App: a fazer** (ver 6) |
-| 5 | Botão de **segurar** ~1 s: 👍 Estou bem / 👎 Não estou bem | docs/04 `HoldButton` | **App: a fazer** |
+| 5 | Botão de **segurar** ~1 s: 👍 Estou bem / 👎 Não estou bem | docs/04 `HoldButton` | **App: botão e tela de resposta prontos**; falta o treino |
 | 6 | 👎 avisa a família na hora (push) | docs/03 | API pronta e testada |
 | 7 | Sem resposta: tocar de novo (+10 min, até 2×) e, no prazo (+35 min), avisar a família | docs/03 | Servidor pronto; re-toque no app a fazer |
 | 8 | Painel da família com o estado de hoje (✅ ⏳ ⚠️) e histórico de 30 dias | docs/04 | API pronta; **telas a fazer** |
@@ -90,7 +90,7 @@ A API já está pronta e testada (PRs 0, 0b, 0c, 0d e 0e da API; o 0e é a saíd
 2. **PR 2:** cliente HTTP (família e dispositivo), armazenamento seguro do token, `i18n/pt-BR.ts`.
 3. **PR 3a:** escolha de perfil e conexão por código. **PR 3b:** termo, sair e celular desconectado. **PR 3c:** questionário (pronome e hora em que acorda, RF-09).
 4. **PR 4:** `HoldButton` (segurar 1 s, tolerância a tremor, luz enchendo, vibração, leitor de tela) com testes.
-5. **PR 5:** tela de resposta + envio do 👍/👎 com `client_event_id`.
+5. **PR 5a:** tela de resposta + envio do 👍/👎 com `client_event_id`. **PR 5b:** treino do botão (RF-07).
 6. **PR 6:** sincronizar agenda (`ETag`), calcular o próximo alarme (`packages/shared/occurrence-time.ts`), agendar a notificação local, tela inicial, folga e troca da hora pelo idoso.
 7. **PR 7:** re-toque (+10 min, até 2×) quando sair sem responder e resposta antecipada.
 8. **PR 8:** fila local de respostas e eventos, com reenvio.
@@ -103,12 +103,10 @@ A API já está pronta e testada (PRs 0, 0b, 0c, 0d e 0e da API; o 0e é a saíd
 ### Lacunas já alocadas
 
 - **PR 3a:** `/device/pair` devolve os nomes da família (o termo do `docs/09` cita "Ana e João").
-- **PR 5:** treino do botão (RF-07): segurar o 👍 duas vezes ao fim da configuração, sem enviar nada.
-- **PR 5:** `GET /device/schedule` devolve nome e telefone da família (para "Ligar para Ana" funcionar sem internet).
+- **PR 5b:** treino do botão (RF-07): segurar o 👍 duas vezes ao fim da configuração, sem enviar nada.
 - **PR 6:** o app agenda cada versão da agenda só nas datas entre `valid_from` e `valid_until` (o celular recebe a versão de hoje e a de amanhã, D20).
 - **PR 6:** a troca da hora pelo idoso exige internet, e o app só reagenda o alarme com o `valid_from` que o servidor devolveu, para o celular e o servidor não discordarem do dia em que a troca começa.
 - **PR 6:** o texto da tela inicial do idoso ("Seu bom dia é às 09:00", §3) pede o cuidado da D22: perguntar ao usuário o texto antes de implementar.
-- **PR 6:** `localDateOf` do `packages/shared` depende de o `Intl` do Hermes formatar `en-CA` como AAAA-MM-DD; validar no aparelho ou trocar por `formatToParts`.
 - **PR 7:** a API recusa ajuste de re-toque em que intervalo × repetições + 5 min passe do prazo do servidor (hoje dá para configurar 30 min × 5 com prazo de 35 min; o `PATCH` aceita os campos um a um, então a validação é no serviço, contra os valores atuais).
 - **PR 9b:** tela de ajustes em que a família escolhe o intervalo e o número de repetições do re-toque.
 - **PR 10:** tela de alertas com "Estou cuidando disso".
