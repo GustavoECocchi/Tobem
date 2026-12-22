@@ -11,7 +11,12 @@ jest.mock('expo-secure-store', () => {
   };
 });
 
-const session = { deviceId: 'd1', deviceToken: 't1', elder: { id: 'e1', displayName: 'Maria' } };
+const session = {
+  deviceId: 'd1',
+  deviceToken: 't1',
+  elder: { id: 'e1', displayName: 'Maria' },
+  familyNames: ['Ana', 'João'],
+};
 
 beforeEach(async () => {
   await clearDeviceSession();
@@ -38,6 +43,9 @@ test.each([
   ['token vazio', JSON.stringify({ ...session, deviceToken: '' })],
   ['sem idoso', JSON.stringify({ deviceId: 'd1', deviceToken: 't1' })],
   ['idoso sem nome', JSON.stringify({ ...session, elder: { id: 'e1' } })],
+  ['sem nomes da família', JSON.stringify({ ...session, familyNames: undefined })],
+  ['nome da família vazio', JSON.stringify({ ...session, familyNames: ['Ana', ''] })],
+  ['nome da família que não é texto', JSON.stringify({ ...session, familyNames: ['Ana', 2] })],
 ])('conteúdo inválido (%s) conta como sem sessão', async (_, raw) => {
   jest.mocked(SecureStore.getItemAsync).mockResolvedValueOnce(raw);
 
