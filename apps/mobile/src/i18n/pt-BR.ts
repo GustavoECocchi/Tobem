@@ -81,6 +81,13 @@ export const ptBR = {
     next: 'Continuar',
     change: 'Mudar a hora',
   },
+  checkin: {
+    ok: 'Estou bem',
+    not_ok: 'Não estou bem',
+    hold: '(segure)',
+    holdLonger: 'Segure até acender',
+    screenReaderHint: 'Toque duas vezes para enviar',
+  },
   // Telas ainda provisórias.
   screens: {
     elder: 'Tela do idoso',
