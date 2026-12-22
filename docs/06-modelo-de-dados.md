@@ -160,7 +160,7 @@ create table alerts (
   occurrence_id      uuid references occurrences(id) on delete cascade,
   type               text not null check (type in
                      ('not_ok','no_answer','late_answer','permission_lost','device_silent','acknowledged',
-                      'ok','device_ready','wake_time_set')),
+                      'ok','device_ready','wake_time_set','elder_left')),
   recipient_user_id  uuid not null references profiles(id),
   channel            text not null default 'push' check (channel in ('push','whatsapp')),
   payload            jsonb not null default '{}',

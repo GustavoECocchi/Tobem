@@ -17,6 +17,7 @@ Convenções: **RF** = requisito funcional, **RNF** = não funcional. Cada RF te
 **RF-05 — Consentimento do idoso.** Após o pareamento, o celular do idoso mostra uma tela simples explicando o que será compartilhado com a família e pede o aceite do próprio idoso.
 - CA: sem aceite, o app não agenda alarmes; o aceite é registrado com versão do texto e data (ver doc 09).
 - CA: o primeiro aceite deixa o celular pronto: a família recebe "O celular de {nome} está pronto ✅" e o bom dia começa no próximo horário; antes disso nada é cobrado (D19).
+- CA: o idoso pode dizer não ao termo ou parar em qualquer dia, pelo próprio celular; o celular é desconectado, nada mais é cobrado e a família recebe um só aviso (D38).
 
 **RF-06 — Checklist de permissões.** Ainda no celular do idoso, uma checklist guia cada permissão necessária (ver doc 08) e só termina quando tudo estiver verde ou quando o familiar escolher "continuar mesmo assim".
 - CA: cada item mostra estado (✅/⚠️) em tempo real; itens que dependem de tela do sistema abrem a tela certa e explicam o que tocar; o familiar é informado de qualquer item pendente.
