@@ -148,9 +148,11 @@ def put_checkin_schedule(
 ):
     """O idoso escolhe ou muda a hora em que acorda (D21). Repetir a mesma hora não muda nada (`changed: false`)."""
     _require_consent(session, device)
+    now = utcnow()
     schedule, changed = occurrences.set_wake_time(
-        session, device, local_time=body.local_time, days_of_week=body.days_of_week, now=utcnow()
+        session, device, local_time=body.local_time, days_of_week=body.days_of_week, now=now
     )
+    today = occurrences.today_wake_time(session, device.elder_id, now)
     session.commit()
     return {
         "id": schedule.id,
@@ -158,6 +160,7 @@ def put_checkin_schedule(
         "days_of_week": schedule.days_of_week,
         "valid_from": schedule.valid_from,
         "changed": changed,
+        "today_time": today.strftime("%H:%M") if today else None,
     }
 
 
