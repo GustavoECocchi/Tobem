@@ -84,11 +84,11 @@ Textos exatos e tom de voz: `docs/04`. Todo texto fica em `src/i18n/pt-BR.ts`.
 
 ## 7. Ordem de construção do app (um PR por item)
 
-A API já está pronta e testada (PRs 0, 0b, 0c e 0d da API). O que falta é o app Expo, em PRs pequenos (um assunto, até ~400 linhas escritas, testes verdes e app abrindo ao fim), nesta ordem. O número do item é o do PR:
+A API já está pronta e testada (PRs 0, 0b, 0c, 0d e 0e da API; o 0e é a saída do idoso, D38). O que falta é o app Expo, em PRs pequenos (um assunto, até ~400 linhas escritas, testes verdes e app abrindo ao fim), nesta ordem. O número do item é o do PR:
 
 1. **PR 1:** projeto Expo + expo-router + estrutura de pastas do `docs/05` (development build, D26).
 2. **PR 2:** cliente HTTP (família e dispositivo), armazenamento seguro do token, `i18n/pt-BR.ts`.
-3. **PR 3a:** escolha de perfil e conexão por código. **PR 3b:** consentimento e questionário (pronome e hora em que acorda, RF-09).
+3. **PR 3a:** escolha de perfil e conexão por código. **PR 3b:** termo, sair e celular desconectado. **PR 3c:** questionário (pronome e hora em que acorda, RF-09).
 4. **PR 4:** `HoldButton` (segurar 1 s, tolerância a tremor, luz enchendo, vibração, leitor de tela) com testes.
 5. **PR 5:** tela de resposta + envio do 👍/👎 com `client_event_id`.
 6. **PR 6:** sincronizar agenda (`ETag`), calcular o próximo alarme (`packages/shared/occurrence-time.ts`), agendar a notificação local, tela inicial, folga e troca da hora pelo idoso.
@@ -104,7 +104,7 @@ A API já está pronta e testada (PRs 0, 0b, 0c e 0d da API). O que falta é o a
 
 - **PR 3a:** `/device/pair` devolve os nomes da família (o termo do `docs/09` cita "Ana e João").
 - **PR 3b:** o que o app faz ao receber `device_revoked` ou `unauthorized`.
-- **PR 3b:** o app sabe que precisa perguntar a hora quando `GET /device/schedule` devolve `schedules: []`; no questionário o idoso pode voltar e corrigir a hora (a API já trata, D24); o botão de enviar fica desabilitado enquanto o `PUT /device/checkin-schedule` não volta; a lista de telas do idoso no §3 ganha a tela do questionário.
+- **PR 3c:** o app sabe que precisa perguntar a hora quando `GET /device/schedule` devolve `schedules: []`; no questionário o idoso pode voltar e corrigir a hora (a API já trata, D24); o botão de enviar fica desabilitado enquanto o `PUT /device/checkin-schedule` não volta; a lista de telas do idoso no §3 ganha a tela do questionário.
 - **PR 5:** `GET /device/schedule` devolve nome e telefone da família (para "Ligar para Ana" funcionar sem internet).
 - **PR 6:** o app agenda cada versão da agenda só nas datas entre `valid_from` e `valid_until` (o celular recebe a versão de hoje e a de amanhã, D20).
 - **PR 6:** a troca da hora pelo idoso exige internet, e o app só reagenda o alarme com o `valid_from` que o servidor devolveu, para o celular e o servidor não discordarem do dia em que a troca começa.

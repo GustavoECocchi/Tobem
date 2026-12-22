@@ -33,7 +33,7 @@ O **idoso** é o titular dos dados de check-in (horários, respostas, sinal do c
 
 ## Direitos do titular
 
-- O idoso pode **parar** (Ajustes → "Parar de usar"), o que revoga o dispositivo e avisa a família.
+- O idoso pode **parar**, pelo próprio celular (`POST /device/leave`, D38), o que revoga o dispositivo e avisa a família; dizer não ao termo faz o mesmo. As telas chegam no PR 3b.
 - O familiar admin pode **excluir** o idoso e todos os dados.
 - Exportação de dados sob pedido (v1: manual, via suporte).
 

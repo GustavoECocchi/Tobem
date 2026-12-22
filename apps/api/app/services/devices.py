@@ -6,7 +6,7 @@ Nunca use o `accepted_at`, que vem do celular e pode estar errado.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import Session, select
 
 from app.models import Consent, Device, Elder, Schedule
@@ -79,3 +79,20 @@ def register_consent(
             payload={"variant": "has_schedule" if has_schedule else "no_schedule"},
         )
     return first
+
+
+def leave(session: Session, device: Device, now: datetime) -> None:
+    """D38: o idoso diz não ao termo ou para de usar. Revoga o celular e avisa a família uma vez.
+
+    O `UPDATE` condicional decide quem avisa quando dois pedidos passam juntos por `current_device`:
+    só o que de fato revogou cria o alerta. Histórico, agenda e consentimentos ficam (D12).
+    """
+    revoked = session.exec(
+        update(Device).where(Device.id == device.id, Device.revoked_at == None).values(revoked_at=now)  # noqa: E711
+    )
+    if revoked.rowcount == 0:
+        return
+    variant = "declined" if ready_since(session, device) is None else "stopped"
+    alerts.create_alerts(
+        session, session.get(Elder, device.elder_id), "elder_left", now, payload={"variant": variant}
+    )

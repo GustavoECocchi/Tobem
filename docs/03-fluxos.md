@@ -143,7 +143,7 @@ flowchart LR
 
 ## Alertas para a família (catálogo)
 
-Canais do Android (D18): **alertas** (prioridade alta) para `not_ok`, `no_answer`, `device_silent` e `permission_lost`; **avisos** (prioridade normal) para os demais. Assim o familiar pode silenciar os avisos sem perder os alertas.
+Canais do Android (D18): **alertas** (prioridade alta) para `not_ok`, `no_answer`, `device_silent`, `permission_lost` e `elder_left`; **avisos** (prioridade normal) para os demais. Assim o familiar pode silenciar os avisos sem perder os alertas.
 
 | Tipo | Quando | Canal | Texto base |
 |---|---|---|---|
@@ -155,6 +155,7 @@ Canais do Android (D18): **alertas** (prioridade alta) para `not_ok`, `no_answer
 | `device_silent` | 26 h sem sinal | alertas | "Não recebemos sinal do celular de {nome} desde {data/hora}." |
 | `device_ready` | 1º consentimento de um dispositivo | avisos | "O celular de {nome} está pronto ✅." Corpo sem agenda: "Falta escolher a hora em que {referência} acorda."; com agenda (celular trocado): "O bom dia começa no próximo horário." |
 | `wake_time_set` | o idoso escolheu ou mudou a hora em que acorda (D21). `first_today`/`first_tomorrow`: ainda não há bom dia hoje (a primeira hora ou uma correção dela, D24); `change`: já há bom dia hoje | avisos | `first_today`: "Hoje {referência} vai acordar às 7h30. É o primeiro bom dia com o Tobem." · `first_tomorrow`: "Amanhã {referência} vai acordar às 7h30. É o primeiro bom dia com o Tobem." · `change`: "A partir de amanhã, {referência} vai acordar às 7h30. O bom dia de hoje não muda." |
+| `elder_left` | o idoso disse não ao termo ou parou de usar (D38); o celular é desconectado | alertas | `declined` (nunca aceitou o termo): "{nome} preferiu não usar o Tobem. O bom dia não vai começar. Se um dia mudar de ideia, é só gerar um código novo." · `stopped`: "{nome} parou de usar o Tobem. O bom dia não toca mais, e o Tobem deixa de avisar a família. Para voltar, é só gerar um código novo." |
 | `acknowledged` | membro assumiu | avisos | "{membro} está cuidando disso." |
 
 **Como o aviso se refere ao idoso (D23).** `{referência}` é "a Maria" (`elders.pronoun = she`), "o João" (`he`) ou só "Maria" (nulo, o padrão): o artigo depende do gênero e o app nunca o deduz pelo nome, só vale o que o idoso escolheu. Cada alerta guarda o pronome do momento em que nasceu, então uma escolha nova vale só para os avisos criados depois. A hora nos avisos novos é falada: "7h", "7h30", "0h05", "12h" (os avisos antigos mantêm "9:02"). O corpo do `not_ok` usa o pronome: "Ligue agora para saber como ela está." (`she`), "…como ele está." (`he`) ou "…como Maria está." (nulo). Os outros avisos continuam só com o nome, sem artigo ("Maria deu bom dia 👍").

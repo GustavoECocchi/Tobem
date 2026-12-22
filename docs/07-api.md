@@ -76,6 +76,7 @@ O idoso nasce sem agenda: a família não escolhe nem muda o horário (D21). Que
 |---|---|---|
 | POST | `/device/pair` | Troca código por `device_token` (sem auth) |
 | POST | `/device/consent` | Registra aceite do idoso; o 1º aceite do dispositivo deixa o celular pronto e avisa a família (`device_ready`) |
+| POST | `/device/leave` | O idoso diz não ao termo ou para de usar (D38); desconecta o celular e avisa a família; não exige consentimento |
 | GET | `/device/schedule` | Agendas que valem hoje e a que começa amanhã (D20), folgas e parâmetros (com `ETag`); `schedules` vazio até o idoso escolher a hora |
 | PUT | `/device/checkin-schedule` | O idoso escolhe ou muda a hora em que acorda (D21); exige consentimento; idempotente |
 | PATCH | `/device/elder` | O idoso escolhe como a família se refere a ele nos avisos (D23); exige consentimento |
@@ -97,6 +98,12 @@ O idoso nasce sem agenda: a família não escolhe nem muda o horário (D21). Que
 ```
 
 `family_names` traz todos os membros da família, também os que não recebem alertas, porque todos veem o painel (D37): admin primeiro, depois por entrada na família e, no empate, pelo nome.
+
+### `POST /device/leave`
+
+Sem corpo, responde 204. Revoga o celular e cria o alerta `elder_left` para a família: variante `declined` se o termo nunca foi aceito, `stopped` se foi. Não exige consentimento. Agenda, histórico, consentimentos e reações ficam como estão; para voltar, um código novo.
+
+Pedidos simultâneos geram um só aviso. Repetir depois de concluído dá **401 `device_revoked`**, porque o token já não vale: o app trata isso como "já saiu".
 
 ### `PUT /device/checkin-schedule`
 

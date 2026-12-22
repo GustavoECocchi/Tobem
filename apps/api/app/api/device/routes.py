@@ -71,6 +71,13 @@ def consent(body: ConsentIn, device: Device = Depends(current_device), session: 
     session.commit()
 
 
+@router.post("/leave", status_code=204)
+def leave(device: Device = Depends(current_device), session: Session = Depends(get_session)):
+    """D38: o idoso não quer (mais) usar. Sem exigir consentimento: dizer não ao termo é um dos usos."""
+    devices.leave(session, device, utcnow())
+    session.commit()
+
+
 @router.get("/schedule")
 def get_schedule(
     response: Response,
