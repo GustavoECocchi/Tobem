@@ -111,12 +111,16 @@ Pedidos simultâneos geram um só aviso. Repetir depois de concluído dá **401 
 // request (days_of_week é opcional: padrão, todos os dias; o app da v1 não manda)
 { "local_time": "07:30" }
 // 200
-{ "id": "…", "local_time": "07:30", "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05", "changed": true }
+{ "id": "…", "local_time": "07:30", "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05", "changed": true, "today_time": null }
+// correção no mesmo dia: 20h já valia hoje e o idoso escolhe 21h
+{ "id": "…", "local_time": "21:00", "days_of_week": [0,1,2,3,4,5,6], "valid_from": "2026-12-05", "changed": true, "today_time": "20:00" }
 ```
 
 Cria uma nova versão da agenda (`created_by_device` = o dispositivo) e avisa a família com `wake_time_set`. **Idempotente:** se a versão mais recente já tem o mesmo `local_time` e os mesmos dias, não cria versão nem alerta e responde 200 com a versão existente e `changed: false`; repetir a mesma requisição nunca duplica nada. Sem consentimento: 403 `consent_required`; dias fora de 0 a 6 ou hora inválida: 422.
 
 `valid_from`: enquanto nenhuma versão vale hoje (a primeira hora e as correções dela antes do primeiro bom dia, D24), a hora vale **hoje** se ainda não passou e hoje está nos dias escolhidos; senão, amanhã. D20: toda troca vale sempre a partir de amanhã, mesmo que o novo horário ainda não tenha passado hoje e mesmo com o alarme de hoje tocando. O bom dia de hoje não muda; só a ocorrência de amanhã da versão antiga, se já existir, é cancelada. Para mudar só hoje, use a folga. Duas trocas no mesmo dia: só a última vale amanhã (D16).
+
+`today_time` é a hora do bom dia de **hoje**, no dia do idoso, já contando esta mudança, ou `null` se hoje não há (D41). Vem também na repetição. É o que o app usa para dizer quando a hora começa, sem calcular datas.
 
 ### `PATCH /device/elder`
 
