@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'error'; error: unknown };
 
@@ -18,9 +18,9 @@ export function useLoad<T>(load: () => Promise<T>): [Loaded<T>, () => void] {
     };
   }, [load, attempt]);
 
-  const retry = () => {
+  const retry = useCallback(() => {
     setState({ status: 'loading' });
     setAttempt((n) => n + 1);
-  };
+  }, []);
   return [state, retry];
 }
