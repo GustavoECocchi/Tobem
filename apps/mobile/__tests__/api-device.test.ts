@@ -28,6 +28,7 @@ test('pair não manda Authorization mesmo com token disponível', async () => {
     device_id: 'd1',
     device_token: 't1',
     elder: { id: 'e1', display_name: 'Maria' },
+    family_names: ['Ana', 'João'],
     consent_required: true,
     terms_version: '2026-12-01',
   });
@@ -58,6 +59,7 @@ test('pair não manda Authorization mesmo com token disponível', async () => {
     deviceId: 'd1',
     deviceToken: 't1',
     elder: { id: 'e1', displayName: 'Maria' },
+    familyNames: ['Ana', 'João'],
     consentRequired: true,
     termsVersion: '2026-12-01',
   });

@@ -80,3 +80,49 @@ def test_stranger_cannot_see_elder(client):
     r = client.get(f"/v1/family/elders/{w.elder_id}", headers=fam(stranger))
     assert r.status_code == 404
     assert PairingCode  # modelo importado para garantir a tabela
+
+
+def _family_names(client, w):
+    code = client.post(f"/v1/family/elders/{w.elder_id}/pairing-codes", headers=fam(w.ana)).json()["code"]
+    r = client.post("/v1/device/pair", json={"code": code})
+    assert r.status_code == 200, r.text
+    return r.json()["family_names"]
+
+
+def test_pair_returns_the_family_names(client):
+    w = World(client)
+    assert _family_names(client, w) == ["Ana"]
+
+
+def test_family_names_include_members_without_alerts_admin_first(client, engine):
+    """D37: o termo diz quem vai ver as respostas, e todo membro vê o painel."""
+    import uuid
+    from datetime import timedelta
+
+    from app.models import ElderMember
+
+    w = World(client)
+    now = clock.utcnow()
+    # nome do membro, papel, recebe alertas, minutos depois (negativo = antes da Ana)
+    members = [
+        ("Zeca", "member", True, -60),
+        ("Rita", "member", False, 10),
+        ("João", "member", True, 10),
+        ("Bia", "admin", True, 30),
+    ]
+    with Session(engine) as s:
+        for name, role, alerts_on, minutes in members:
+            user = uuid.uuid4()
+            client.post("/v1/family/profile", json={"display_name": name}, headers=fam(user))
+            s.add(
+                ElderMember(
+                    elder_id=uuid.UUID(w.elder_id),
+                    user_id=user,
+                    role=role,
+                    receives_alerts=alerts_on,
+                    created_at=now + timedelta(minutes=minutes),
+                )
+            )
+        s.commit()
+
+    assert _family_names(client, w) == ["Ana", "Bia", "Zeca", "João", "Rita"]

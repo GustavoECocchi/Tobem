@@ -5,6 +5,8 @@ export type DeviceSession = {
   deviceId: string;
   deviceToken: string;
   elder: { id: string; displayName: string };
+  /** D37: quem vai ver as respostas; o termo cita estes nomes, mesmo sem internet. */
+  familyNames: string[];
 };
 
 // Uma chave só: a sessão é gravada inteira ou não é.
@@ -17,10 +19,12 @@ function parseSession(raw: string): DeviceSession | null {
     const data = JSON.parse(raw);
     if (!isText(data?.deviceId) || !isText(data.deviceToken)) return null;
     if (!isText(data.elder?.id) || !isText(data.elder.displayName)) return null;
+    if (!Array.isArray(data.familyNames) || !data.familyNames.every(isText)) return null;
     return {
       deviceId: data.deviceId,
       deviceToken: data.deviceToken,
       elder: { id: data.elder.id, displayName: data.elder.displayName },
+      familyNames: data.familyNames,
     };
   } catch {
     return null;

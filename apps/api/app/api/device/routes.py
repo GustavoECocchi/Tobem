@@ -46,11 +46,13 @@ def pair(body: PairIn, session: Session = Depends(get_session)):
         push_token=body.push_token,
         now=now,
     )
+    family = elders.family_names(session, elder.id)
     session.commit()
     return {
         "device_id": device.id,
         "device_token": token,  # mostrado uma única vez
         "elder": {"id": elder.id, "display_name": elder.display_name},
+        "family_names": family,
         "consent_required": True,
         "terms_version": get_settings().terms_version,
     }

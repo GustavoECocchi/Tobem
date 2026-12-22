@@ -16,6 +16,7 @@ export type PairResult = {
   deviceId: string;
   deviceToken: string;
   elder: { id: string; displayName: string };
+  familyNames: string[];
   consentRequired: boolean;
   termsVersion: string;
 };
@@ -52,6 +53,7 @@ type PairDto = {
   device_id: string;
   device_token: string;
   elder: { id: string; display_name: string };
+  family_names: string[];
   consent_required: boolean;
   terms_version: string;
 };
@@ -112,6 +114,7 @@ export function createDeviceApi({ baseUrl, getToken }: DeviceApiOptions) {
         deviceId: dto.device_id,
         deviceToken: dto.device_token,
         elder: { id: dto.elder.id, displayName: dto.elder.display_name },
+        familyNames: dto.family_names,
         consentRequired: dto.consent_required,
         termsVersion: dto.terms_version,
       };
