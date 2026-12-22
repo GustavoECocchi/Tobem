@@ -139,4 +139,4 @@ A API já está pronta e testada (PRs 0, 0b, 0c e 0d da API). O que falta é o a
 2. Leia nesta ordem: `README.md` → `docs/01` → este documento → `docs/04` (botão) → `docs/05` (arquitetura).
 3. Backend: `make api-install`, `make api-migrate`, `make api` e, em outro terminal, `make worker`. Documentação interativa em `http://localhost:8000/docs`.
 4. Testes: `make api-test`, `make shared-test`, `make mobile-test` e `make mobile-typecheck`. O app precisa de `npm install` na raiz do repositório (workspaces, D25).
-5. Para o app, siga a seção 7 do começo. Registre qualquer decisão nova no `docs/11-decisoes.md`.
+5. Para o app, siga a seção 7 do começo. Registre qualquer decisão nova no `docs/11-decisoes.md`. Antes de abrir o app, copie `apps/mobile/.env.example` para `apps/mobile/.env`.

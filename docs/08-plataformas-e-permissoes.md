@@ -27,7 +27,7 @@
 | Otimização de bateria | — | **não** declarar `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (a Play restringe); abrir `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` e guiar o usuário | ⚠️ recomendado |
 | Início automático (Xiaomi, Samsung, Motorola etc.) | depende do fabricante | tela de ajuda por fabricante (referência: dontkillmyapp.com) | ⚠️ recomendado |
 
-> **Permissões do template do Expo:** as que ele traz sem uso ficam bloqueadas em `android.blockedPermissions` (`SYSTEM_ALERT_WINDOW`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`). O manifesto de debug ainda declara `SYSTEM_ALERT_WINDOW` para as ferramentas de desenvolvimento; o de release não. O teste `apps/mobile/__tests__/android-permissions.test.ts` só aceita permissões desta tabela (D33).
+> **Permissões do template do Expo:** as que ele traz sem uso ficam bloqueadas em `android.blockedPermissions` (`SYSTEM_ALERT_WINDOW`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`). O manifesto de debug ainda declara `SYSTEM_ALERT_WINDOW` para as ferramentas de desenvolvimento; o de release não. O teste `apps/mobile/__tests__/android-permissions.test.ts` só aceita permissões desta tabela (D33). `USE_BIOMETRIC` e `USE_FINGERPRINT`, trazidas pelo `androidx.biometric` do `expo-secure-store`, também ficam bloqueadas. O teste só vê o manifesto principal: quem instalar uma biblioteca nativa confere também as permissões do manifesto dela e das dependências Android.
 
 > **Regra da Play:** só pedir permissões necessárias à função principal anunciada, explicar antes de pedir e respeitar a recusa sem manipular o usuário. Se o idoso recusar algo, o app continua funcionando no modo possível e a família é informada.
 

@@ -91,6 +91,7 @@ apps/mobile/
 │   │   ├── health/              # coleta de permissões/bateria e heartbeat
 │   │   └── family/              # chamadas da API da família
 │   ├── lib/api/                 # cliente HTTP (device e family)
+│   ├── lib/storage/             # sessão do dispositivo no SecureStore (D34)
 │   ├── lib/queue/               # fila persistente com retry
 │   └── i18n/pt-BR.ts            # todos os textos da interface
 └── modules/alarm/               # Expo Module nativo
