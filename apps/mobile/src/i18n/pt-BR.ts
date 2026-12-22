@@ -1,3 +1,6 @@
+/** Versão do texto do termo (`ptBR.terms`); o servidor usa o mesmo padrão em `terms_version`. */
+export const TERMS_VERSION = '2026-12-21';
+
 // Todo texto da interface fica aqui. Os textos de cada tela entram junto com ela.
 export const ptBR = {
   common: {
@@ -17,6 +20,38 @@ export const ptBR = {
   },
   family: {
     backToChoice: 'Voltar à escolha',
+  },
+  elder: {
+    stop: 'Parar de usar o Tobem',
+  },
+  // O aceite registra o SHA-256 destes parágrafos: mudou o texto, mude a TERMS_VERSION (D39).
+  terms: {
+    title: 'Antes de começar',
+    greeting: 'Todo dia, na hora que você escolher, vou te dar bom dia.',
+    answers: (who: string) =>
+      `Quando você responder, ${who} saber se você está bem. Se você não responder, a sua família recebe um aviso.`,
+    family: 'a sua família vai',
+    one: (name: string) => `${name} vai`,
+    many: (first: string, last: string) => `${first} e ${last} vão`,
+    device: 'A sua família também vai ver se o celular está ligado e com bateria.',
+    choice:
+      'O Tobem é uma escolha sua. Se um dia você não quiser mais, é só dizer por aqui, e a sua família fica sabendo.',
+    accept: 'Concordo',
+    refuse: 'Não quero',
+  },
+  leave: {
+    title: 'Quer ficar sem o Tobem?',
+    text: 'O bom dia não vai tocar, e a sua família vai ser avisada.',
+    confirm: 'Não quero usar',
+    back: 'Voltar',
+  },
+  goodbye: {
+    text: 'Tudo bem. A sua família vai ser avisada. Se um dia quiser voltar, peça um código novo a ela.',
+    start: 'Voltar ao início',
+  },
+  disconnected: {
+    text: 'Este celular foi desconectado. Para voltar, peça um código novo à sua família.',
+    newCode: 'Digitar um código novo',
   },
   // Telas ainda provisórias.
   screens: {

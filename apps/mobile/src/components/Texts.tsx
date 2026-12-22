@@ -10,6 +10,10 @@ export function Title({ children }: { children: string }) {
   );
 }
 
+export function Body({ children }: { children: string }) {
+  return <Text style={styles.body}>{children}</Text>;
+}
+
 /**
  * A região viva fica sempre montada: criada junto com o texto, o TalkBack pode não anunciar.
  * Sem erro ela sai do fluxo, para o `gap` da tela não deixar um vão.
@@ -28,6 +32,7 @@ export function ErrorText({ message }: { message: string | null }) {
 
 const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center' },
+  body: { color: colors.text, fontSize: fontSize.body, textAlign: 'center' },
   empty: { position: 'absolute' },
   error: { color: colors.error, fontSize: fontSize.body, textAlign: 'center' },
 });

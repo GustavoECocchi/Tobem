@@ -13,3 +13,8 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
+
+/** O servidor não reconhece mais este celular. Só estes dois códigos contam (D40). */
+export function isDisconnected(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === 'device_revoked' || error.code === 'unauthorized');
+}
