@@ -26,14 +26,21 @@ O **idoso** é o titular dos dados de check-in (horários, respostas, sinal do c
 ## Consentimento do idoso (RF-05)
 
 - Tela própria, no celular do idoso, linguagem simples, letra grande:
-  > "Todo dia, no horário combinado, vou te dar bom dia. Quando você responder, **Ana e João** vão saber se você está bem. Se você não responder, eles serão avisados. Eles também vão ver se o celular está ligado e com bateria. Você pode parar quando quiser em Ajustes."
-- Botões: **Concordo** / **Não quero**.
+  > "Todo dia, na hora que você escolher, vou te dar bom dia.
+  >
+  > Quando você responder, **Ana e João** vão saber se você está bem. Se você não responder, a sua família recebe um aviso.
+  >
+  > A sua família também vai ver se o celular está ligado e com bateria.
+  >
+  > O Tobem é uma escolha sua. Se um dia você não quiser mais, é só dizer por aqui, e a sua família fica sabendo."
+- O texto e a versão (`TERMS_VERSION`) ficam em `apps/mobile/src/i18n/pt-BR.ts` (D39). O hash é o SHA-256 dos parágrafos exibidos, unidos por uma linha em branco.
+- Botões: **Concordo** / **Não quero**. "Não quero" abre a confirmação "Quer ficar sem o Tobem?"; confirmada, o celular é desconectado e a família é avisada (D38).
 - Registrar em `consents`: versão do texto, hash do texto exibido, dispositivo e data.
 - Mudou o texto de forma relevante (ex.: entrou a v2) → pedir de novo.
 
 ## Direitos do titular
 
-- O idoso pode **parar**, pelo próprio celular (`POST /device/leave`, D38), o que revoga o dispositivo e avisa a família; dizer não ao termo faz o mesmo. As telas chegam no PR 3b.
+- O idoso pode **parar**, pelo próprio celular (`POST /device/leave`, D38), o que revoga o dispositivo e avisa a família; dizer não ao termo faz o mesmo.
 - O familiar admin pode **excluir** o idoso e todos os dados.
 - Exportação de dados sob pedido (v1: manual, via suporte).
 

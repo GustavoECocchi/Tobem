@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, TextInput } from 'react-native';
+import { useRef, useState } from 'react';
+import { Platform, StyleSheet, TextInput } from 'react-native';
 
 import { BigButton } from '@/components/BigButton';
 import { Screen } from '@/components/Screen';
@@ -12,6 +12,7 @@ import { getDeviceApi } from '@/lib/api';
 import { ApiError } from '@/lib/api/errors';
 import { type DeviceSession, saveDeviceSession } from '@/lib/storage/device-session';
 import { clearProfile } from '@/lib/storage/profile';
+import { useHoldBack } from '@/lib/use-hold-back';
 import { colors, fontSize } from '@/theme';
 
 const CODE_LENGTH = 6;
@@ -51,14 +52,8 @@ export default function PairingCodeScreen() {
   // Trava síncrona: dois toques chegam antes de o estado `busy` ser aplicado.
   const sending = useRef(false);
 
-  // O voltar do Android perderia a conexão que ainda não foi gravada. Só dentro do app: o botão
-  // de início continua funcionando.
-  const holdBack = busy || unsaved;
-  useEffect(() => {
-    if (!holdBack) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => subscription.remove();
-  }, [holdBack]);
+  // O voltar do Android perderia a conexão que ainda não foi gravada.
+  useHoldBack(busy || unsaved);
 
   async function connect() {
     if (sending.current) return;

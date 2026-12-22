@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     push_enabled: bool = False  # False = só registra no log
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
 
-    terms_version: str = "2026-12-01"
+    terms_version: str = "2026-12-21"
     pairing_code_ttl_min: int = 30
     worker_interval_s: int = 60
     device_silent_hours: int = 26

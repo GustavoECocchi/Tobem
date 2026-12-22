@@ -25,6 +25,14 @@ const paired = {
   terms_version: '2026-12-01',
 };
 
+const schedule = {
+  elder: { display_name: 'Maria', timezone: 'America/Sao_Paulo' },
+  params: { retry_interval_min: 10, max_device_retries: 2, early_window_min: 180 },
+  schedules: [],
+  pauses: [],
+  answered: [],
+};
+
 const reply = (status: number, body: unknown) => ({
   ok: status < 300,
   status,
@@ -40,7 +48,8 @@ beforeAll(() => {
 beforeEach(() => {
   items.clear();
   jest.clearAllMocks();
-  fetchMock = jest.fn(async () => reply(200, paired));
+  // Depois de conectar, a tela do idoso consulta a agenda.
+  fetchMock = jest.fn(async (url: string) => reply(200, url.endsWith('/schedule') ? schedule : paired));
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 
@@ -74,6 +83,19 @@ describe('escolha de perfil', () => {
 
     expect(items.size).toBe(0);
     await fireEvent.press(button(ptBR.pairing.back));
+    expect(screen).toHavePathname('/onboarding');
+  });
+
+  test('dois toques na escolha abrem uma só tela de código: um "Voltar" basta', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
+    const choose = button(ptBR.onboarding.elder);
+
+    await act(async () => {
+      choose.props.onClick?.({ persist: () => {} });
+      choose.props.onClick?.({ persist: () => {} });
+    });
+    await fireEvent.press(button(ptBR.pairing.back));
+
     expect(screen).toHavePathname('/onboarding');
   });
 
@@ -210,7 +232,8 @@ describe('conexão por código', () => {
 
     await fireEvent.press(button(ptBR.common.retry));
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Um só pareamento; o outro pedido é a tela do idoso consultando a agenda.
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/pair'))).toHaveLength(1);
     expect(screen).toHavePathname('/elder');
     await expect(loadDeviceSession()).resolves.toMatchObject({ deviceToken: 't1' });
     listen.mockRestore();

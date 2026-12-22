@@ -27,7 +27,7 @@ export default function OnboardingScreen() {
       <Title>{ptBR.onboarding.title}</Title>
       <BigButton label={ptBR.onboarding.family} onPress={chooseFamily} />
       {/* Nada é gravado aqui: o celular só vira o do idoso quando conecta (D36). */}
-      <BigButton label={ptBR.onboarding.elder} onPress={() => router.push('/onboarding/code')} />
+      <BigButton label={ptBR.onboarding.elder} onPress={() => router.navigate('/onboarding/code')} />
       <ErrorText message={error} />
     </Screen>
   );
