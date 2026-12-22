@@ -77,6 +77,19 @@ describe('escolha de perfil', () => {
     expect(screen).toHavePathname('/onboarding');
   });
 
+  test('dois toques na escolha abrem uma só tela de código: um "Voltar" basta', async () => {
+    await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
+    const choose = button(ptBR.onboarding.elder);
+
+    await act(async () => {
+      choose.props.onClick?.({ persist: () => {} });
+      choose.props.onClick?.({ persist: () => {} });
+    });
+    await fireEvent.press(button(ptBR.pairing.back));
+
+    expect(screen).toHavePathname('/onboarding');
+  });
+
   test('se a gravação do perfil falhar, mostra o erro e fica na tela', async () => {
     jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('falhou'));
     await renderRouter(APP_DIR, { initialUrl: '/onboarding' });
