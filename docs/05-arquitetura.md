@@ -38,7 +38,7 @@ flowchart LR
 |---|---|---|
 | App | Expo (React Native) + TypeScript + expo-router | Um app, dois perfis (Idoso / Família) |
 | Alarme | Expo Module nativo em Kotlin (Android) | `AlarmManager.setAlarmClock` + notificação de tela cheia; Swift/AlarmKit no futuro |
-| Gestos/animação | react-native-gesture-handler, react-native-reanimated, expo-haptics | `HoldButton` |
+| Gestos/animação | *responder* e `Animated` do React Native, expo-haptics | `HoldButton` (D42) |
 | Armazenamento local | expo-secure-store (token), SQLite ou MMKV (fila) | Fila precisa sobreviver a reinício |
 | Push | expo-notifications + Expo Push API (FCM por baixo) | Canal Android "alertas" de importância alta |
 | API | FastAPI + SQLModel + Alembic | Python 3.12+ |

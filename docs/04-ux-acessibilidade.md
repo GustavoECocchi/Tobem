@@ -24,14 +24,13 @@ O idoso responde **segurando** o botão. Um toque rápido nunca conta. Isso evit
 Com o leitor de tela ativo, o gesto de segurar fica difícil. Nesse caso:
 - `accessibilityRole="button"`, rótulo "Estou bem" / "Não estou bem";
 - `accessibilityHint`: "Toque duas vezes para enviar";
-- a ativação padrão do leitor (toque duplo) **confirma direto**, sem exigir segurar. Detectar com `AccessibilityInfo.isScreenReaderEnabled()`.
+- a ativação padrão do leitor (toque duplo) **confirma direto**, sem exigir segurar. O botão declara a ação `activate` (`onAccessibilityAction`); um toque comum com o dedo não a dispara, então não é preciso detectar o leitor (D42).
 
-### Implementação sugerida
+### Implementação (D42)
 
-- `react-native-gesture-handler` (LongPress/Pan com `maxDist`) + `react-native-reanimated` para o preenchimento.
-- `expo-haptics` para vibração.
-- Props: `onConfirm`, `holdMs`, `variant: 'ok' | 'not_ok'`, `label`, `icon`, `disabled`.
-- Testar com: mão tremendo (simular arrasto leve), unha, dedo molhado, luva fina.
+`src/components/HoldButton`: o toque usa o sistema de *responder* do React Native e a luz usa `Animated` (driver nativo); a vibração é do `expo-haptics`. Quem confirma é um temporizador de `holdMs`, não a animação. Props: `variant: 'ok' | 'not_ok'`, `onConfirm`, `disabled`, `holdMs`; rótulo, ícone e cor saem da variante. Confirma uma vez por montagem. Para sentir o gesto num aparelho, há a página de desenvolvimento `/dev/hold`.
+
+Testar no aparelho com: mão tremendo, unha, dedo molhado, luva fina, TalkBack e fonte grande.
 
 ## Telas do idoso
 
