@@ -128,6 +128,11 @@ export function createDeviceApi({ baseUrl, getToken }: DeviceApiOptions) {
       });
     },
 
+    /** D38: o idoso diz não ao termo ou para de usar. */
+    async leave(): Promise<void> {
+      await authenticated.request('POST', '/device/leave');
+    },
+
     async getSchedule(): Promise<DeviceSchedule> {
       const dto = requireBody(await authenticated.request<ScheduleDto>('GET', '/device/schedule'));
       return {

@@ -173,3 +173,16 @@ test('getSchedule converte as duas versões da D20, folgas e respondidos', async
   expect(result.pauses).toEqual([{ id: 'p1', startsAt: '2026-12-24T00:00:00Z', endsAt: '2026-12-26T00:00:00Z' }]);
   expect(result.answered).toEqual([{ scheduleId: 's1', localDate: '2026-12-21', status: 'answered_ok' }]);
 });
+
+test('leave é um POST sem corpo, com o Device token', async () => {
+  answer(null, 204);
+
+  await api().leave();
+
+  expect(sent()).toEqual({
+    url: 'http://api.test/v1/device/leave',
+    method: 'POST',
+    authorization: 'Device segredo',
+    body: undefined,
+  });
+});
