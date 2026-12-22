@@ -95,7 +95,7 @@ test.each([
 });
 
 test('setWakeTime manda só local_time e converte a resposta', async () => {
-  answer({ id: 's1', local_time: '07:30', days_of_week: [0, 1], valid_from: '2026-12-22', changed: true });
+  answer({ id: 's1', local_time: '07:30', days_of_week: [0, 1], valid_from: '2026-12-22', changed: true, today_time: null });
 
   const result = await api().setWakeTime('07:30');
 
@@ -105,7 +105,7 @@ test('setWakeTime manda só local_time e converte a resposta', async () => {
     authorization: 'Device segredo',
     body: { local_time: '07:30' },
   });
-  expect(result).toEqual({ id: 's1', localTime: '07:30', daysOfWeek: [0, 1], validFrom: '2026-12-22', changed: true });
+  expect(result).toEqual({ id: 's1', localTime: '07:30', daysOfWeek: [0, 1], validFrom: '2026-12-22', changed: true, todayTime: null });
 });
 
 const scheduleDto = {
