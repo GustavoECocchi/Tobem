@@ -103,6 +103,7 @@ A API já está pronta e testada (PRs 0, 0b, 0c, 0d e 0e da API; o 0e é a saíd
 ### Lacunas já alocadas
 
 - **PR 3a:** `/device/pair` devolve os nomes da família (o termo do `docs/09` cita "Ana e João").
+- **PR 5:** treino do botão (RF-07): segurar o 👍 duas vezes ao fim da configuração, sem enviar nada.
 - **PR 5:** `GET /device/schedule` devolve nome e telefone da família (para "Ligar para Ana" funcionar sem internet).
 - **PR 6:** o app agenda cada versão da agenda só nas datas entre `valid_from` e `valid_until` (o celular recebe a versão de hoje e a de amanhã, D20).
 - **PR 6:** a troca da hora pelo idoso exige internet, e o app só reagenda o alarme com o `valid_from` que o servidor devolveu, para o celular e o servidor não discordarem do dia em que a troca começa.
