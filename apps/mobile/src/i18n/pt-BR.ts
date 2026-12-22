@@ -20,7 +20,6 @@ export const ptBR = {
   },
   // Telas ainda provisórias.
   screens: {
-    onboarding: 'Bem-vindo ao Tobem',
     elder: 'Tela do idoso',
     family: 'Tela da família',
   },
