@@ -1,5 +1,24 @@
 // Todo texto da interface fica aqui. Os textos de cada tela entram junto com ela.
 export const ptBR = {
+  common: {
+    retry: 'Tentar de novo',
+  },
+  onboarding: {
+    title: 'Quem vai usar este celular?',
+    family: 'Sou o familiar',
+    elder: 'Este celular é de quem vai receber o bom dia',
+  },
+  pairing: {
+    title: 'Digite o código que a sua família recebeu no aplicativo',
+    codeLabel: 'Código de 6 números',
+    connect: 'Conectar',
+    connecting: 'Conectando…',
+    back: 'Voltar',
+  },
+  family: {
+    backToChoice: 'Voltar à escolha',
+  },
+  // Telas ainda provisórias.
   screens: {
     onboarding: 'Bem-vindo ao Tobem',
     elder: 'Tela do idoso',
